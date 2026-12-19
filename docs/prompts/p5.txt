@@ -48,4 +48,4 @@ Task: the Verifier (ARCHITECTURE.md §8, §10). It decides; Tirion's own "done" 
 
 Done when: unit tests (fake sonar, fake gh, fake test runner) cover pass, each fail reason, analysis
 timeout, wrong-revision-first-then-right, duplicate PR; and `npm run verify-one -- --task <id>` on the
-branch from Prompt 4 opens one draft PR on the FORK (never moment/moment) and marks it ready.
+branch from Prompt 4 opens one draft PR on the FORK (never caolan/async) and marks it ready.

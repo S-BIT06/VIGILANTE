@@ -213,7 +213,7 @@ Done when: all db tests pass locally and in CI, and the concurrent-claim test pa
 Task: the Planner agent and a SonarQube Cloud client (ARCHITECTURE.md §3 "Safe issues", §11).
 
 1. config/rules.json:
-   { "allow": [ ...decided in Prompt 0... ], "deny": ["S3776","S107","S138","S1192","S1172"],
+   { "allow": ["S3504"], "deny": ["S3776","S107","S138","S1192","S1172"],
      "needsHuman": { "S7773": ["isNaN","isFinite"] } }
    Rules are stored as bare keys; the client adds the "javascript:" prefix.
 2. src/shared/sonar.js — small fetch-based client (token as Bearer, never in the URL):
@@ -229,10 +229,11 @@ Task: the Planner agent and a SonarQube Cloud client (ARCHITECTURE.md §3 "Safe 
 3. src/control/safety.js — isSafe(issue, { rules, testsExist, excluded }) returns
    { safe: true } or { safe: false, reason }. All of §3's four checks. MAINTAINABILITY-only impact,
    LOW/MEDIUM severity. S7773 messages mentioning isNaN/isFinite -> reason 'unsafe_rule'.
-4. src/control/testMap.js — for the target repo (Moment):
-   src/locale/<x>.js -> { exists: test file src/test/locale/<x>.js, command: "node scripts/test.js --only=locale/<x>" }
-   any other src/lib/** file -> full "node scripts/test.js". Keep it a table-driven function so another
-   repo can be added. CHECK Moment's real scripts/ and test layout in the fork before trusting this.
+4. src/control/testMap.js — for the target repo (caolan/async fork):
+   lib/<x>.js with an existing test/<x>.js -> { exists: true, command: "npx mocha test/<x>.js" }
+   any other lib/** file -> { exists: true, command: "npx mocha" } (full suite); files outside lib/ -> exists: false.
+   NEVER use `npm test` in the target (it runs eslint --fix and rewrites files). Keep it a table-driven
+   function so another repo can be added; take the repo checkout dir as input and check files exist.
 5. src/control/planner.js — plan({ db, sonar, job, rules, repoDir }):
    - fetch open issues, filter with isSafe, group by file, sort by issue count desc then path,
    - first 5 issues of a file -> the task; the rest -> task_issues with deferred = true,
@@ -242,7 +243,7 @@ Task: the Planner agent and a SonarQube Cloud client (ARCHITECTURE.md §3 "Safe 
    the existing greeter is wired. Read ../omega-ref/examples/cookbook/ recipe 41 for the scheduled
    (start + hourly) pattern and follow it.
 
-Done when: unit tests pass; running `npm run plan -- --job <id>` against the real Moment fork prints
+Done when: unit tests pass; running `npm run plan -- --job <id>` against the real async fork prints
 the counts and the tasks appear in PostgreSQL; running it twice adds nothing.
 ```
 
@@ -295,7 +296,7 @@ docs/tirion-help/*.txt, test/fixtures/tirion-sample.jsonl and tirion-quota.*, an
    rule in a comment.
 
 Done when: unit tests pass, including the group-kill test, and a manual run
-`npm run execute-one -- --task <id>` against the Moment fork pushes a real fix branch.
+`npm run execute-one -- --task <id>` against the async fork pushes a real fix branch.
 ```
 
 **Done when (you check):** open the pushed branch on GitHub. One file changed, the diff is small, and the commit is by the bot. Run `npm run lint:secrets`. After this prompt, set up the **Sunday insurance run**.
@@ -337,7 +338,7 @@ Task: the Verifier (ARCHITECTURE.md §8, §10). It decides; Tirion's own "done" 
 
 Done when: unit tests (fake sonar, fake gh, fake test runner) cover pass, each fail reason, analysis
 timeout, wrong-revision-first-then-right, duplicate PR; and `npm run verify-one -- --task <id>` on the
-branch from Prompt 4 opens one draft PR on the FORK (never moment/moment) and marks it ready.
+branch from Prompt 4 opens one draft PR on the FORK (never caolan/async) and marks it ready.
 ```
 
 **Done when (you check):** the PR is on your fork, has the label, and shows "merge blocked" until the SonarQube check passes. Take a screenshot for the README.
@@ -388,7 +389,7 @@ stays the source of truth.
    - crash_loop after 3 claims.
    - "no repeated work": count Tirion calls and PR creations across a simulated kill + restart.
 
-Done when: all tests pass; scripts/pull-the-plug.sh against the Moment fork shows the resume with
+Done when: all tests pass; scripts/pull-the-plug.sh against the async fork shows the resume with
 one Tirion run and one PR; two workers running together never touch the same task.
 ```
 

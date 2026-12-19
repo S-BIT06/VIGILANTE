@@ -59,9 +59,11 @@ An issue is safe only if **all** of these hold:
 3. The file has tests.
 4. The developer didn't exclude it at pre-scan.
 
-**Target repo:** a fork of `moment/moment`, using the JS quality profile "Sonar way extended".
-- Test mapping: `src/locale/<x>.js` → `node scripts/test.js --only=locale/<x>`. Any other `src/lib/**` file → the full `node scripts/test.js`.
-- The allowlist candidates are S3504 (`var` → `let`/`const`), S7773 (`parseInt`/`parseFloat` → `Number.*`, never `isNaN`/`isFinite`) and S7781 (`replaceAll`). The final list depends on whether Moment's build transpiles to ES5, because runtime APIs aren't transpiled.
+**Target repo (changed Dec 19): a fork of `caolan/async`** (MIT), JS quality profile "Sonar way extended".
+Moment.js was dropped: its CONTRIBUTING.md says the build does *not* transpile, it keeps best-effort IE8 support, and it deliberately keeps `var`. So every planned fix would go against its maintainers' rules.
+`async` v3 already uses `const`/`let` (35 files) and arrow functions (58 files), and Babel only converts the module format. So `var` → `let`/`const` matches the project's own style. It has 167 `var` lines in 52 `lib/` files, and 41 `lib/<x>.js` files have a matching `test/<x>.js`.
+- Test mapping: `lib/<x>.js` with an existing `test/<x>.js` → `npx mocha test/<x>.js` (`test/mocha.opts` adds `babel-register` and the setup). Any other `lib/**` file (for example `lib/internal/*`) → the full `npx mocha`. Never use `npm test`, which runs `eslint --fix` and rewrites files.
+- Allowlist: S3504 (`var` → `let`/`const`). S7773 (`Number.parseInt`/`parseFloat`, never `isNaN`/`isFinite`) and S7781 (`replaceAll`) are allowed only if the import shows them. `async` still documents browser use, so runtime-API rules stay off unless checked.
 - Denylist: S3776, S107, S138, S1192, S1172.
 
 ---

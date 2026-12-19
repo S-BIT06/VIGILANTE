@@ -58,4 +58,4 @@ docs/tirion-help/*.txt, test/fixtures/tirion-sample.jsonl and tirion-quota.*, an
    rule in a comment.
 
 Done when: unit tests pass, including the group-kill test, and a manual run
-`npm run execute-one -- --task <id>` against the Moment fork pushes a real fix branch.
+`npm run execute-one -- --task <id>` against the async fork pushes a real fix branch.

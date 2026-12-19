@@ -57,5 +57,5 @@ stays the source of truth.
    - crash_loop after 3 claims.
    - "no repeated work": count Tirion calls and PR creations across a simulated kill + restart.
 
-Done when: all tests pass; scripts/pull-the-plug.sh against the Moment fork shows the resume with
+Done when: all tests pass; scripts/pull-the-plug.sh against the async fork shows the resume with
 one Tirion run and one PR; two workers running together never touch the same task.
