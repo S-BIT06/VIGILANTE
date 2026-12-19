@@ -18,6 +18,8 @@ describe("shared/config", () => {
     assert.equal(config.workerId, "control");
     assert.equal(config.github.targetRepo, "owner/my.repo");
     assert.equal(config.runsDir, "runs");
+    assert.equal(config.github.owner, "", "no owner configured: the token's own account is used");
+    assert.equal(loadConfig({ ...env, GITHUB_OWNER: "sharik-bot" }).github.owner, "sharik-bot");
     assert.ok(Object.isFrozen(config));
     assert.ok(Object.isFrozen(config.sonar));
     assert.ok(Object.isFrozen(config.github));

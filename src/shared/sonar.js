@@ -232,11 +232,14 @@ export function createSonarClient({
   }
 
   /**
-   * @param {{ component: string }} args
-   * @returns {Promise<Array<{ id: string, status: string }>>} Background tasks, newest first.
+   * Background tasks (analysis reports) of a project. The response does not name a revision, so a
+   * caller matches a task to a push by branch and submission time.
+   * @param {{ component: string, status?: string[], minSubmittedAt?: string }} args component is the
+   *   project key; status is for example ["FAILED"]; minSubmittedAt is a date-time such as "2026-12-20T10:00:00+0000".
+   * @returns {Promise<Array<{ id: string, status: string, branch?: string, analysisId?: string, submittedAt?: string }>>} Newest first.
    */
-  async function ceActivity({ component }) {
-    const body = await get("/api/ce/activity", { component });
+  async function ceActivity({ component, status, minSubmittedAt }) {
+    const body = await get("/api/ce/activity", { component, status, minSubmittedAt });
     return body.tasks ?? [];
   }
 

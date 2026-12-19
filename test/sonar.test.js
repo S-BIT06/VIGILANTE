@@ -207,6 +207,15 @@ describe("shared/sonar other endpoints", () => {
     assert.equal(calls[0].url.searchParams.get("component"), "p");
   });
 
+  it("sends the status and the earliest submission time when they are given", async () => {
+    const { fetch, calls } = createFakeFetch(() => json({ tasks: [{ id: "T2", status: "FAILED", branch: "fix/task-1-t1" }] }));
+    const { client } = makeClient(fetch);
+    const tasks = await client.ceActivity({ component: "p", status: ["FAILED"], minSubmittedAt: "2026-12-20T10:00:00+0000" });
+    assert.deepEqual(tasks, [{ id: "T2", status: "FAILED", branch: "fix/task-1-t1" }]);
+    assert.equal(calls[0].url.searchParams.get("status"), "FAILED");
+    assert.equal(calls[0].url.searchParams.get("minSubmittedAt"), "2026-12-20T10:00:00+0000");
+  });
+
   it("returns an empty list when there is no activity", async () => {
     const { fetch } = createFakeFetch(() => json({}));
     const { client } = makeClient(fetch);

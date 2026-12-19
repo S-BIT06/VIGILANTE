@@ -8,6 +8,7 @@ import { checkDiff, parseStatus } from "../src/worker/diffGuard.js";
 import { assertSafeRef, authFor, commitFile, commitMessage, pushBranch, runGit } from "../src/worker/git.js";
 import {
   branchName,
+  ensureWorktreeAt,
   installTirionSettings,
   linkNodeModules,
   prepareWorktree,
@@ -133,6 +134,35 @@ describe("worker/worktree prepareWorktree", () => {
     const lonely = path.join(root, "lonely");
     await git(["init", "-b", "main", lonely], root);
     await assert.rejects(prepareWorktree({ repoDir: lonely, taskId: 1, ticket: 1 }), /git fetch failed/);
+  });
+});
+
+describe("worker/worktree ensureWorktreeAt", () => {
+  it("returns the existing worktree when it is at the pushed commit", async () => {
+    const { dir, branch } = await prepareWorktree({ repoDir: repo, taskId: 110, ticket: 3 });
+    const head = (await git(["rev-parse", "HEAD"], dir)).trim();
+    assert.equal(await ensureWorktreeAt({ repoDir: repo, branch, commit: head }), dir);
+  });
+
+  it("makes the worktree at the commit when it is gone, or at another commit", async () => {
+    const first = await prepareWorktree({ repoDir: repo, taskId: 111, ticket: 4 });
+    await writeFile(path.join(first.dir, "lib", "a.js"), SOURCE.replace("var value0", "let value0"));
+    const commit = await commitFile({ dir: first.dir, file: "lib/a.js", rules: ["S3504"], taskId: 111, ticket: 4, identity: BOT });
+    await pushBranch({ dir: first.dir, branch: first.branch });
+
+    await removeWorktree(first.dir);
+    const recreated = await ensureWorktreeAt({ repoDir: repo, branch: first.branch, commit });
+    assert.equal(recreated, first.dir);
+    assert.equal((await git(["rev-parse", "HEAD"], recreated)).trim(), commit);
+
+    const originMain = (await git(["rev-parse", "origin/main"], repo)).trim();
+    await git(["reset", "--hard", originMain], recreated);
+    await ensureWorktreeAt({ repoDir: repo, branch: first.branch, commit });
+    assert.equal((await git(["rev-parse", "HEAD"], recreated)).trim(), commit);
+  });
+
+  it("refuses a branch that is not a task branch", async () => {
+    await assert.rejects(ensureWorktreeAt({ repoDir: repo, branch: "main", commit: "a".repeat(40) }), /Not a task branch: main/);
   });
 });
 

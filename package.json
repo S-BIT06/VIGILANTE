@@ -10,12 +10,13 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.js",
-    "test": "node --test",
+    "test": "node --test \"test/**/*.test.js\"",
     "precoverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
-    "coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
+    "coverage": "node --test \"test/**/*.test.js\" --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
     "lint:secrets": "node scripts/lint-secrets.js",
     "plan": "node --env-file-if-exists=.env src/control/planCli.js",
     "execute-one": "node --env-file-if-exists=.env src/worker/executeOneCli.js",
+    "verify-one": "node --env-file-if-exists=.env src/worker/verifyOneCli.js",
     "migrate": "node --env-file-if-exists=.env src/shared/migrate.js",
     "test:claims-stress": "node --env-file-if-exists=.env scripts/claims-stress.js"
   },

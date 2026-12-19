@@ -13,7 +13,7 @@
  * @property {number} maxIssuesPerTask
  * @property {number} maxDiffLines
  * @property {Readonly<{ hostUrl: string, token: string, organization: string, targetProjectKey: string }>} sonar
- * @property {Readonly<{ token: string, targetRepo: string, botName: string, botEmail: string }>} github
+ * @property {Readonly<{ token: string, targetRepo: string, botName: string, botEmail: string, owner: string }>} github Owner is the account that must own the fork; empty means the token's own account.
  * @property {Readonly<{ budgetUsd: number }>} model
  * @property {string} runsDir
  * @property {string} targetRepoDir Checkout of the target repo, used by the Planner to look for tests.
@@ -126,6 +126,7 @@ export function loadConfig(env = process.env, options = {}) {
     githubTargetRepo: env.GITHUB_REPO,
     githubBotName: env.GITHUB_BOT_NAME || "sharik-layla-bot",
     githubBotEmail: env.GITHUB_BOT_EMAIL || "bot@sharik-layla.local",
+    githubOwner: env.GITHUB_OWNER || "",
     budgetUsd: env.BUDGET_USD || "10.00",
     runsDir: env.RUNS_DIR || "runs",
     targetRepoDir: env.TARGET_REPO_DIR || ".worktrees/target"
@@ -190,7 +191,8 @@ export function loadConfig(env = process.env, options = {}) {
       token: /** @type {string} */ (raw.githubToken),
       targetRepo: /** @type {string} */ (raw.githubTargetRepo),
       botName: /** @type {string} */ (raw.githubBotName),
-      botEmail: /** @type {string} */ (raw.githubBotEmail)
+      botEmail: /** @type {string} */ (raw.githubBotEmail),
+      owner: /** @type {string} */ (raw.githubOwner)
     }),
     model: Object.freeze({
       budgetUsd: Number(raw.budgetUsd)

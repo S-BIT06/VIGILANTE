@@ -193,6 +193,23 @@ export async function fencedUpdate(pool, { taskId, ticket, fields }) {
 }
 
 /**
+ * Marks issues of a task as verified fixed, only while the caller still holds the newest ticket.
+ * @param {Queryable} pool
+ * @param {{ taskId: string|number, ticket: string|number, issueKeys: string[] }} args
+ * @returns {Promise<boolean>} False when the ticket is stale (the worker is fenced); nothing is written then.
+ */
+export async function markIssuesVerified(pool, { taskId, ticket, issueKeys }) {
+  if (issueKeys.length === 0) return true;
+  const { rowCount } = await pool.query(
+    `UPDATE task_issues SET verified_fixed = true
+     WHERE task_id = $1 AND issue_key = ANY($3::text[])
+       AND EXISTS (SELECT 1 FROM tasks WHERE id = $1 AND ticket = $2)`,
+    [taskId, ticket, issueKeys]
+  );
+  return rowCount === issueKeys.length;
+}
+
+/**
  * Parks a task that keeps being claimed (a likely crash loop) for a human.
  * @param {Queryable} pool
  * @param {Pick<TaskRow, "id"|"ticket"|"claims">} task A row returned by claimTask.

@@ -74,6 +74,25 @@ export async function prepareWorktree({ repoDir, taskId, ticket, baseRef = DEFAU
 }
 
 /**
+ * Finds the worktree of a pushed task branch, checked out at exactly the pushed commit, and
+ * makes it when it is missing or at another commit (the worker restarted, or another worker
+ * took over). The folder name comes from the branch ("fix/task-7-t42" is "task-7-t42").
+ * @param {{ repoDir: string, branch: string, commit: string, token?: string }} args
+ * @returns {Promise<string>} The worktree directory.
+ */
+export async function ensureWorktreeAt({ repoDir, branch, commit, token }) {
+  const match = /^fix\/task-(\d+)-t(\d+)$/.exec(branch);
+  if (!match) throw new Error(`Not a task branch: ${branch}`);
+  const [, taskId, ticket] = match;
+  const dir = path.join(path.resolve(repoDir), WORKTREES_DIR, worktreeName(taskId, ticket));
+  if (await exists(dir)) {
+    const head = await runGit(["rev-parse", "HEAD"], { cwd: dir }).then((out) => out.trim(), () => "");
+    if (head === commit) return dir;
+  }
+  return (await prepareWorktree({ repoDir, taskId, ticket, baseRef: commit, token })).dir;
+}
+
+/**
  * Splits a worktree path into the repo that owns it, and refuses any other folder.
  * @param {string} dir
  * @returns {string} The repo directory.
