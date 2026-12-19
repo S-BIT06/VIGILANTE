@@ -83,6 +83,18 @@ function isValidRepo(val) {
 }
 
 /**
+ * Reads only the database URL, for tools (migrate) that need no Sonar or GitHub settings.
+ * @param {NodeJS.ProcessEnv} [env=process.env]
+ * @returns {string}
+ */
+export function loadDatabaseUrl(env = process.env) {
+  if (!env.DATABASE_URL) {
+    throw new Error("Missing required configuration: DATABASE_URL");
+  }
+  return env.DATABASE_URL;
+}
+
+/**
  * @param {NodeJS.ProcessEnv} [env=process.env]
  * @param {{ role?: string }} [options={}]
  * @returns {Readonly<Config>}

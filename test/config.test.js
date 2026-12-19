@@ -1,7 +1,7 @@
 // @ts-check
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "../src/shared/config.js";
+import { loadConfig, loadDatabaseUrl } from "../src/shared/config.js";
 
 describe("shared/config", () => {
   it("loads default configuration successfully for control role when options omitted", () => {
@@ -97,5 +97,16 @@ describe("shared/config", () => {
       assert.doesNotMatch(err.message, /-5/);
       return true;
     });
+  });
+});
+
+describe("shared/config loadDatabaseUrl", () => {
+  it("returns DATABASE_URL without needing any other setting", () => {
+    assert.equal(loadDatabaseUrl({ DATABASE_URL: "postgres://u:p@localhost/db" }), "postgres://u:p@localhost/db");
+  });
+
+  it("throws when DATABASE_URL is missing or empty", () => {
+    assert.throws(() => loadDatabaseUrl({}), /DATABASE_URL/);
+    assert.throws(() => loadDatabaseUrl({ DATABASE_URL: "" }), /DATABASE_URL/);
   });
 });

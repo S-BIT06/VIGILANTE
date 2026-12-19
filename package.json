@@ -13,7 +13,9 @@
     "test": "node --test",
     "precoverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
     "coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
-    "lint:secrets": "node scripts/lint-secrets.js"
+    "lint:secrets": "node scripts/lint-secrets.js",
+    "migrate": "node --env-file-if-exists=.env src/shared/migrate.js",
+    "test:claims-stress": "node --env-file-if-exists=.env scripts/claims-stress.js"
   },
   "license": "MIT",
   "dependencies": {

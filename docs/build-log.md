@@ -1,3 +1,4 @@
 # Build log — Tirion sessions
 
 - P1 foundation — sessions: sess_82ac0a289d1a877f — rounds: 5 — result: pass
+- P2 task list — sessions: sess_ce26b763c06c8c04 — model: claude-sonnet-5-5 via Tirion — rounds: 1 — result: pass
