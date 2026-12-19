@@ -243,5 +243,32 @@ export function createSonarClient({
     return body.tasks ?? [];
   }
 
-  return { searchIssues, getRule, projectAnalyses, qualityGateStatus, ceActivity };
+  /**
+   * @returns {Promise<boolean>} Whether SonarQube accepts the token.
+   */
+  async function validateToken() {
+    try {
+      const body = await get("/api/authentication/validate", {});
+      return body.valid === true;
+    } catch (error) {
+      if (error instanceof SonarError && (error.status === 401 || error.status === 403)) return false;
+      throw error;
+    }
+  }
+
+  /**
+   * @param {string} projectKey
+   * @returns {Promise<boolean>} Whether the token can see the project.
+   */
+  async function projectExists(projectKey) {
+    try {
+      await get("/api/components/show", { component: projectKey, organization });
+      return true;
+    } catch (error) {
+      if (error instanceof SonarError && error.status === 404) return false;
+      throw error;
+    }
+  }
+
+  return { searchIssues, getRule, projectAnalyses, qualityGateStatus, ceActivity, validateToken, projectExists };
 }

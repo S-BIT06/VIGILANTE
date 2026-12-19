@@ -6,6 +6,9 @@
 //   FAKE_GH_REPO_JSON      answer to `gh repo view` (default: a fork of caolan/async owned by "bot")
 //   FAKE_GH_LOGIN          answer to `gh api user` (default "bot")
 //   FAKE_GH_PRS            answer to `gh pr list` (default "[]")
+//   FAKE_GH_REPO_API       answer to `gh api repos/<r>` (default: push allowed)
+//   FAKE_GH_ACTIONS        answer to `gh api repos/<r>/actions/permissions` (default: enabled)
+//   FAKE_GH_NO_WORKFLOW    when set, `gh api repos/<r>/contents/...` fails with 404
 //   FAKE_GH_PR_URL         answer to `gh pr create`
 //   FAKE_GH_FAIL           "<command> <subcommand>" that must fail, for example "pr create"
 //   FAKE_GH_FAIL_MESSAGE   stderr text of that failure
@@ -91,6 +94,26 @@ const answers = {
   "pr ready": () => (stateful ? markPr("ready") : ""),
   "pr close": () => (stateful ? markPr("close") : "")
 };
+
+/**
+ * `gh api repos/<owner>/<name>[/suffix]`, the read-only calls of the Pre-scan.
+ * @param {string} apiPath
+ * @returns {string}
+ */
+function repoApi(apiPath) {
+  if (apiPath.includes("/actions/permissions")) return env.FAKE_GH_ACTIONS ?? '{"enabled":true,"allowed_actions":"all"}';
+  if (apiPath.includes("/contents/")) {
+    if (!env.FAKE_GH_NO_WORKFLOW) return '{"type":"file","name":"sonar.yml"}';
+    process.stderr.write("gh: Not Found (HTTP 404)\n");
+    process.exit(1);
+  }
+  return env.FAKE_GH_REPO_API ?? '{"permissions":{"push":true}}';
+}
+
+if (argv[0] === "api" && argv[1]?.startsWith("repos/")) {
+  process.stdout.write(repoApi(argv[1]));
+  process.exit(0);
+}
 
 if (!(command in answers)) {
   process.stderr.write(`fake gh: unexpected command: ${argv.join(" ")}\n`);

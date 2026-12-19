@@ -9,7 +9,12 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "start": "node --env-file-if-exists=.env src/index.js",
+    "greeter": "node --env-file-if-exists=.env src/index.js",
+    "submit": "node --env-file-if-exists=.env src/control/prescan.js",
+    "start": "node --env-file-if-exists=.env src/control/jobCli.js start",
+    "stop": "node --env-file-if-exists=.env src/control/jobCli.js stop",
+    "status": "node --env-file-if-exists=.env src/control/jobCli.js status",
+    "control": "node --env-file-if-exists=.env src/control/scheduler.js",
     "test": "node --test \"test/**/*.test.js\"",
     "precoverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
     "coverage": "node --test \"test/**/*.test.js\" --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",

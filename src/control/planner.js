@@ -1,6 +1,6 @@
 // @ts-check
 import { stat } from "node:fs/promises";
-import { insertTasks, listTasks, recordEvent } from "../shared/db.js";
+import { appendTaskIssues, insertTasks, listJobIssues, listTasks, recordEvent } from "../shared/db.js";
 import { toBareRuleKey } from "../shared/sonar.js";
 import { isSafe } from "./safety.js";
 import { testPlanFor } from "./testMap.js";
@@ -37,7 +37,8 @@ import { testPlanFor } from "./testMap.js";
  * @property {number} tasks Tasks planned in this run.
  * @property {number} deferred Safe issues past the per-task limit.
  * @property {Record<string, number>} unsafeByReason
- * @property {number} alreadyPlanned Files skipped because they already have a task.
+ * @property {number} alreadyPlanned Files that already have a task (new issues of a queued or running one are appended).
+ * @property {number} appended New issues added to the tasks of files that were already planned.
  */
 
 export const DEFAULT_MAX_ISSUES_PER_TASK = 5;
@@ -158,6 +159,50 @@ export function buildTaskInputs(rankedFiles, ruleNames, limit) {
 }
 
 /**
+ * Plans the new safe issues of files whose task is still queued or running. They are added to
+ * that task until it holds `limit` issues; the rest are deferred. Issues the job already stores
+ * are skipped. A file whose task is finished (done, needs_human, skipped) is not in `openTasks`
+ * and gets nothing.
+ * @param {Array<{ file: string, issues: SonarIssue[] }>} rankedFiles
+ * @param {{ openTasks: ReadonlyMap<string, { taskId: string, active: number }>, known: ReadonlySet<string>, ruleNames: ReadonlyMap<string, string>, limit: number }} context
+ * @returns {Array<import("../shared/db.js").IssueAppend & { file: string }>}
+ */
+export function buildAppends(rankedFiles, { openTasks, known, ruleNames, limit }) {
+  /** @type {Array<import("../shared/db.js").IssueAppend & { file: string }>} */
+  const appends = [];
+  for (const { file, issues } of rankedFiles) {
+    const open = openTasks.get(file);
+    if (!open) continue;
+    const fresh = issues.filter((issue) => !known.has(issue.key));
+    if (fresh.length === 0) continue;
+    const room = Math.max(0, limit - open.active);
+    appends.push({
+      taskId: open.taskId,
+      file,
+      issues: fresh.slice(0, room).map((issue) => toIssueInput(issue, file, ruleNames)),
+      deferredIssues: fresh.slice(room).map((issue) => toIssueInput(issue, file, ruleNames))
+    });
+  }
+  return appends;
+}
+
+/**
+ * @param {import("../shared/db.js").TaskRow[]} tasks
+ * @param {import("../shared/db.js").JobIssueRow[]} jobIssues
+ * @returns {Map<string, { taskId: string, active: number }>} Queued and running tasks by file, with how many issues each fixes.
+ */
+function openTasksByFile(tasks, jobIssues) {
+  /** @type {Map<string, { taskId: string, active: number }>} */
+  const open = new Map();
+  for (const task of tasks) {
+    if (task.status !== "queued" && task.status !== "running") continue;
+    const active = jobIssues.filter((row) => row.task_id === task.id && !row.deferred).length;
+    open.set(task.file, { taskId: task.id, active });
+  }
+  return open;
+}
+
+/**
  * @param {string} repoDir
  * @returns {Promise<void>}
  */
@@ -196,18 +241,21 @@ async function loadRuleNames(sonar, rankedFiles) {
 }
 
 /**
- * Plans one pass for a job and writes the new tasks. Safe to repeat: files that already have a
- * task are left alone, and the database ignores rows it already holds.
+ * Plans one pass for a job and writes the new tasks. Safe to repeat: the database ignores rows it
+ * already holds. A file whose task is queued or running gets its new issues appended (at most
+ * `maxIssuesPerTask` in all, the rest deferred); a file whose task has ended gets nothing new.
+ * With `dryRun` nothing is written and `job.id` may be empty (a job that does not exist yet).
  * @param {Object} args
  * @param {import("../shared/db.js").Queryable} args.db
  * @param {Pick<ReturnType<typeof import("../shared/sonar.js").createSonarClient>, "searchIssues" | "getRule">} args.sonar
- * @param {import("../shared/db.js").JobRow} args.job
+ * @param {Pick<import("../shared/db.js").JobRow, "id"|"status"|"answers">} args.job
  * @param {import("./safety.js").Rules} args.rules
  * @param {string} args.repoDir Checkout of the target repo.
  * @param {string} args.projectKey SonarQube project key.
  * @param {string} [args.branch] Branch to read issues from; the main branch when omitted.
  * @param {number} [args.maxIssuesPerTask]
  * @param {string} [args.workerId] Recorded on the plan event.
+ * @param {boolean} [args.dryRun] Count what would be written, and write nothing.
  * @returns {Promise<{ counts: PlanCounts, tasks: TaskInput[], inserted: import("../shared/db.js").InsertCounts }>}
  */
 export async function plan({
@@ -219,7 +267,8 @@ export async function plan({
   projectKey,
   branch,
   maxIssuesPerTask = DEFAULT_MAX_ISSUES_PER_TASK,
-  workerId = "control"
+  workerId = "control",
+  dryRun = false
 }) {
   if (job.status === "stopped" || job.status === "finished") {
     throw new Error(`Job ${job.id} is ${job.status}; nothing to plan`);
@@ -245,21 +294,42 @@ export async function plan({
     exclusions: exclusionsFrom(job.answers)
   });
 
-  const plannedFiles = new Set((await listTasks(db, job.id)).map((task) => task.file));
+  const hasJobRow = Boolean(job.id);
+  const existingTasks = hasJobRow ? await listTasks(db, job.id) : [];
+  const jobIssues = hasJobRow ? await listJobIssues(db, job.id) : [];
+  const plannedFiles = new Set(existingTasks.map((task) => task.file));
   const ranked = rankFiles(safe);
   const newFiles = ranked.filter(({ file }) => !plannedFiles.has(file));
-  const tasks = buildTaskInputs(newFiles, await loadRuleNames(sonar, newFiles), maxIssuesPerTask);
-  const inserted = await insertTasks(db, job.id, tasks);
+  const ruleNames = await loadRuleNames(sonar, ranked);
+  const tasks = buildTaskInputs(newFiles, ruleNames, maxIssuesPerTask);
+  const appends = buildAppends(ranked, {
+    openTasks: openTasksByFile(existingTasks, jobIssues),
+    known: new Set(jobIssues.map((row) => row.issue_key)),
+    ruleNames,
+    limit: maxIssuesPerTask
+  });
+
+  /** @type {import("../shared/db.js").InsertCounts} */
+  const inserted = { tasks: { inserted: 0, known: 0 }, issues: { inserted: 0, known: 0 } };
+  if (!dryRun) {
+    Object.assign(inserted, await insertTasks(db, job.id, tasks));
+    await appendTaskIssues(db, job.id, appends);
+  }
 
   /** @type {PlanCounts} */
   const counts = {
     found: issues.length,
     safe: safe.length,
     tasks: tasks.length,
-    deferred: tasks.reduce((sum, task) => sum + (task.deferredIssues?.length ?? 0), 0),
+    deferred:
+      tasks.reduce((sum, task) => sum + (task.deferredIssues?.length ?? 0), 0) +
+      appends.reduce((sum, append) => sum + (append.deferredIssues?.length ?? 0), 0),
     unsafeByReason,
-    alreadyPlanned: ranked.length - newFiles.length
+    alreadyPlanned: ranked.length - newFiles.length,
+    appended: appends.reduce((sum, append) => sum + append.issues.length, 0)
   };
-  await recordEvent(db, { jobId: job.id, worker: workerId, kind: "plan", detail: { ...counts, inserted } });
+  if (!dryRun) {
+    await recordEvent(db, { jobId: job.id, worker: workerId, kind: "plan", detail: { ...counts, inserted } });
+  }
   return { counts, tasks, inserted };
 }

@@ -220,10 +220,11 @@ describe("control/planner plan end to end", { skip }, () => {
   }
 
   /**
-   * @param {import("../src/shared/db.js").JobRow} job
+   * @param {Pick<import("../src/shared/db.js").JobRow, "id"|"status"|"answers">} job
+   * @param {{ scenario?: typeof scenario, dryRun?: boolean }} [options]
    */
-  async function runPlan(job) {
-    const { fetch, calls } = createScenarioFetch(scenario);
+  async function runPlan(job, { scenario: used = scenario, dryRun = false } = {}) {
+    const { fetch, calls } = createScenarioFetch(used);
     const sonar = createSonarClient({ hostUrl: "https://sonar.example.test", token: "fake-test-token-not-a-secret", fetch });
     const result = await plan({
       db: pool,
@@ -231,7 +232,8 @@ describe("control/planner plan end to end", { skip }, () => {
       job,
       rules: await loadRules(),
       repoDir,
-      projectKey: scenario.projectKey
+      projectKey: used.projectKey,
+      dryRun
     });
     return { result, calls };
   }
@@ -256,6 +258,7 @@ describe("control/planner plan end to end", { skip }, () => {
       tasks: 3,
       deferred: 2,
       alreadyPlanned: 0,
+      appended: 0,
       unsafeByReason: {
         rule_not_allowed: 7,
         rule_denied: 1,
@@ -326,5 +329,69 @@ describe("control/planner plan end to end", { skip }, () => {
     assert.equal(second.result.counts.tasks, 0);
     assert.equal(second.result.counts.unsafeByReason.excluded, 11);
     assert.equal((await readRows(excludedRule.id)).tasks.length, 0);
+  });
+
+  /**
+   * @param {string[]} eachKeys Keys of the lib/each.js issues SonarQube still reports.
+   * @returns {typeof scenario}
+   */
+  function scenarioWithEach(eachKeys) {
+    const issues = scenario.issues.filter((i) => !i.key.startsWith("each-") || eachKeys.includes(i.key));
+    return { ...scenario, issues };
+  }
+
+  it("appends new issues of a queued task up to the limit and defers the rest", async () => {
+    const job = await createJob({});
+    await runPlan(job, { scenario: scenarioWithEach(["each-10", "each-20", "each-30"]) });
+    const first = await readRows(job.id);
+    assert.equal(first.issues.filter((i) => i.file === "lib/each.js" && !i.deferred).length, 3);
+
+    const { result } = await runPlan(job);
+
+    assert.equal(result.counts.tasks, 0);
+    assert.equal(result.counts.appended, 2);
+    assert.equal(result.counts.deferred, 2);
+    const { tasks, issues } = await readRows(job.id);
+    const eachTask = tasks.find((t) => t.file === "lib/each.js");
+    const each = issues.filter((i) => i.file === "lib/each.js");
+    assert.deepEqual(each.filter((i) => !i.deferred).map((i) => i.line), [10, 20, 30, 40, 50]);
+    assert.ok(each.filter((i) => !i.deferred).every((i) => i.task_id === eachTask.id));
+    assert.deepEqual(each.filter((i) => i.deferred).map((i) => [i.line, i.task_id]), [[60, null], [70, null]]);
+
+    const again = await runPlan(job);
+    assert.equal(again.result.counts.appended, 0);
+    assert.equal(again.result.counts.deferred, 0);
+    assert.equal((await readRows(job.id)).issues.length, issues.length);
+  });
+
+  it("appends to a running task too, and gives a task whose work ended nothing new", async () => {
+    const job = await createJob({});
+    await runPlan(job, { scenario: scenarioWithEach(["each-10"]) });
+    await pool.query("UPDATE tasks SET status = 'running' WHERE job_id = $1 AND file = 'lib/each.js'", [job.id]);
+    await runPlan(job, { scenario: scenarioWithEach(["each-10", "each-20"]) });
+    assert.equal((await readRows(job.id)).issues.filter((i) => i.file === "lib/each.js" && !i.deferred).length, 2);
+
+    for (const status of ["done", "needs_human", "skipped"]) {
+      await pool.query("UPDATE tasks SET status = $2 WHERE job_id = $1 AND file = 'lib/each.js'", [job.id, status]);
+      const before = (await readRows(job.id)).issues.length;
+      const { result } = await runPlan(job);
+      assert.equal(result.counts.appended, 0, status);
+      assert.equal(result.counts.tasks, 0, status);
+      const after = await readRows(job.id);
+      assert.equal(after.issues.length, before, status);
+      assert.equal(after.tasks.filter((t) => t.file === "lib/each.js").length, 1, status);
+    }
+  });
+
+  it("counts what it would plan on a dry run and writes nothing, even for a job that does not exist yet", async () => {
+    const { result } = await runPlan({ id: "", status: "submitted", answers: { excludedFiles: ["lib/excluded.js"] } }, { dryRun: true });
+    assert.equal(result.counts.tasks, 3);
+    assert.equal(result.counts.deferred, 2);
+    assert.deepEqual(result.inserted.tasks, { inserted: 0, known: 0 });
+
+    const job = await createJob();
+    await runPlan(job, { dryRun: true });
+    const rows = await readRows(job.id);
+    assert.deepEqual([rows.tasks.length, rows.issues.length, rows.events.length], [0, 0, 0]);
   });
 });

@@ -15,6 +15,7 @@ const MAX_BUFFER = 8 * 1024 * 1024;
 const REPO_FORMAT = /^[\w.-]+\/[\w.-]+$/;
 const PR_FIELDS = "number,url,isDraft,headRefName,createdAt";
 const PR_URL = /\/pull\/(\d+)\s*$/;
+const SUFFIX_FORMAT = /^\/[\w./?=&-]*$/;
 
 export const BASE_BRANCH = "main";
 export const MIN_PR_INTERVAL_MS = 60_000;
@@ -242,5 +243,17 @@ export function createGithub({
     await gh(["pr", "close", String(number), "--repo", repo, "--comment", comment]);
   }
 
-  return { listPrsByLabel, findPrByLabel, createDraftPr, markReady, closePr };
+  /**
+   * Reads one repository endpoint with GET. Only paths under repos/<owner>/<name> are allowed.
+   * @param {string} repo
+   * @param {string} [suffix] For example "/actions/permissions".
+   * @returns {Promise<any>} The parsed JSON answer.
+   */
+  async function getRepoJson(repo, suffix = "") {
+    assertRepoFormat(repo);
+    if (suffix && (!SUFFIX_FORMAT.test(suffix) || suffix.includes(".."))) throw new RepoRefusedError(`Refusing API path "${suffix}"`);
+    return JSON.parse(await gh(["api", `repos/${repo}${suffix}`]));
+  }
+
+  return { listPrsByLabel, findPrByLabel, createDraftPr, markReady, closePr, assertOurFork, getRepoJson };
 }

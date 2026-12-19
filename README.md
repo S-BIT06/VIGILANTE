@@ -447,8 +447,10 @@ The `.env` file is optional. Edit it only if you need to customize local setting
 ### Run the Agent
 
 ```powershell
-npm start
+npm run greeter
 ```
+
+(`npm start` now starts a night: `npm run start -- <job>`; see the control commands in docs/ARCHITECTURE.md section 4.)
 
 The `night-shift-greeter` runs through the Omega harness and writes a timestamped log under `runs/`.
 

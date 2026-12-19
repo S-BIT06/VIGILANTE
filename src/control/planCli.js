@@ -34,8 +34,9 @@ export function formatCounts(counts) {
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([reason, count]) => `${reason}=${count}`)
     .join(", ");
+  const appended = counts.appended > 0 ? `, appended ${counts.appended}` : "";
   return [
-    `found ${counts.found}, safe ${counts.safe}, tasks ${counts.tasks}, deferred ${counts.deferred}, already planned ${counts.alreadyPlanned}`,
+    `found ${counts.found}, safe ${counts.safe}, tasks ${counts.tasks}, deferred ${counts.deferred}, already planned ${counts.alreadyPlanned}${appended}`,
     `unsafe by reason: ${unsafe || "none"}`
   ].join("\n");
 }

@@ -54,6 +54,7 @@ describe("control/planCli formatCounts", () => {
       tasks: 1,
       deferred: 1,
       alreadyPlanned: 0,
+      appended: 0,
       unsafeByReason: { no_tests: 1, excluded: 2 }
     });
     assert.equal(
@@ -63,7 +64,7 @@ describe("control/planCli formatCounts", () => {
   });
 
   it("says none when nothing was unsafe", () => {
-    const text = formatCounts({ found: 0, safe: 0, tasks: 0, deferred: 0, alreadyPlanned: 0, unsafeByReason: {} });
+    const text = formatCounts({ found: 0, safe: 0, tasks: 0, deferred: 0, alreadyPlanned: 0, appended: 0, unsafeByReason: {} });
     assert.match(text, /unsafe by reason: none$/);
   });
 });

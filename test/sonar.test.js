@@ -287,3 +287,30 @@ describe("shared/sonar retries", () => {
     });
   });
 });
+
+describe("shared/sonar pre-scan questions", () => {
+  /**
+   * @param {number} status
+   * @param {unknown} [body]
+   */
+  function answering(status, body = {}) {
+    return createFakeFetch(() => json(body, status));
+  }
+
+  it("says whether the token is valid, and fails on a server error", async () => {
+    assert.equal(await makeClient(answering(200, { valid: true }).fetch).client.validateToken(), true);
+    assert.equal(await makeClient(answering(200, { valid: false }).fetch).client.validateToken(), false);
+    assert.equal(await makeClient(answering(401).fetch).client.validateToken(), false);
+    await assert.rejects(makeClient(answering(400).fetch).client.validateToken(), /400/);
+  });
+
+  it("says whether the project exists, sending the organization", async () => {
+    const found = answering(200, { component: {} });
+    assert.equal(await makeClient(found.fetch, { organization: "my-org" }).client.projectExists("proj"), true);
+    assert.equal(found.calls[0].url.searchParams.get("component"), "proj");
+    assert.equal(found.calls[0].url.searchParams.get("organization"), "my-org");
+    assert.equal(await makeClient(answering(404).fetch).client.projectExists("proj"), false);
+    await assert.rejects(makeClient(answering(403).fetch).client.projectExists("proj"), /403/);
+  });
+
+});

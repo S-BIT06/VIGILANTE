@@ -44,7 +44,7 @@ import pg from "pg";
  * @property {Date} window_end
  * @property {string} budget_usd
  * @property {Record<string, any>} answers
- * @property {"pending"|"running"|"stopped"|"finished"} status
+ * @property {"pending"|"submitted"|"running"|"stopped"|"finished"} status
  * @property {string|null} stop_reason
  * @property {Date} created_at
  */
@@ -72,7 +72,7 @@ import pg from "pg";
  * @property {{ inserted: number, known: number }} issues
  */
 
-export const JOB_STATUSES = Object.freeze(["pending", "running", "stopped", "finished"]);
+export const JOB_STATUSES = Object.freeze(["pending", "submitted", "running", "stopped", "finished"]);
 
 /** Task columns a worker may change through fencedUpdate. Ownership and lease columns are not here. */
 export const UPDATABLE_TASK_COLUMNS = Object.freeze([
@@ -407,6 +407,246 @@ export async function listTaskIssues(pool, taskId) {
 export async function jobSpend(pool, jobId) {
   const { rows } = await pool.query("SELECT COALESCE(sum(cost_usd), 0)::float8 AS spent FROM tasks WHERE job_id = $1", [jobId]);
   return rows[0].spent;
+}
+
+/**
+ * @typedef {Object} NewJob
+ * @property {string} repo "owner/name" of the target fork.
+ * @property {Date|string} windowStart
+ * @property {Date|string} windowEnd
+ * @property {number} budgetUsd
+ * @property {Record<string, any>} answers What the Planner reads: excludedFiles, excludedRules.
+ */
+
+/**
+ * Creates a job in the 'submitted' state. Nothing runs until startJob.
+ * @param {Queryable} pool
+ * @param {NewJob} job
+ * @returns {Promise<JobRow>}
+ */
+export async function createJob(pool, { repo, windowStart, windowEnd, budgetUsd, answers }) {
+  const { rows } = await pool.query(
+    `INSERT INTO jobs (repo, window_start, window_end, budget_usd, answers, status)
+     VALUES ($1, $2, $3, $4, $5::jsonb, 'submitted') RETURNING *`,
+    [repo, windowStart, windowEnd, budgetUsd, JSON.stringify(answers)]
+  );
+  return rows[0];
+}
+
+/**
+ * Moves a submitted job to 'running'. A job in any other state is left alone.
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @returns {Promise<JobRow|null>} The started job, or null when it was not waiting to start.
+ */
+export async function startJob(pool, jobId) {
+  const { rows } = await pool.query(
+    `UPDATE jobs SET status = 'running', stop_reason = NULL
+     WHERE id = $1 AND status IN ('submitted', 'pending') RETURNING *`,
+    [jobId]
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Stops a job that has not ended. Stopping twice changes nothing, so the first reason stays.
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @param {string} reason For example "manual", "window_end" or "budget".
+ * @returns {Promise<JobRow|null>} The stopped job, or null when it was already stopped or finished.
+ */
+export async function stopJob(pool, jobId, reason) {
+  const { rows } = await pool.query(
+    `UPDATE jobs SET status = 'stopped', stop_reason = $2
+     WHERE id = $1 AND status IN ('pending', 'submitted', 'running') RETURNING *`,
+    [jobId, reason]
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * @param {Queryable} pool
+ * @returns {Promise<JobRow[]>} Running jobs, oldest first.
+ */
+export async function listRunningJobs(pool) {
+  const { rows } = await pool.query("SELECT * FROM jobs WHERE status = 'running' ORDER BY id");
+  return rows;
+}
+
+/**
+ * @param {Queryable} pool
+ * @returns {Promise<Date>} The database's clock.
+ */
+export async function databaseNow(pool) {
+  const { rows } = await pool.query("SELECT now() AS now");
+  return rows[0].now;
+}
+
+/**
+ * Claims the Planner run of one job for one hour. The row is the key: whoever inserts it runs the
+ * Planner, and every later caller in the same hour gets false.
+ * @param {Queryable} pool
+ * @param {{ jobId: string|number, hourStart: Date }} args hourStart is the start of the hour.
+ * @returns {Promise<boolean>}
+ */
+export async function claimPlanRun(pool, { jobId, hourStart }) {
+  const { rowCount } = await pool.query(
+    "INSERT INTO plan_runs (job_id, hour_start) VALUES ($1, $2) ON CONFLICT (job_id, hour_start) DO NOTHING",
+    [jobId, hourStart]
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Gives a claimed hour back, after a Planner run that failed, so the next wake-up tries again.
+ * @param {Queryable} pool
+ * @param {{ jobId: string|number, hourStart: Date }} args
+ * @returns {Promise<void>}
+ */
+export async function releasePlanRun(pool, { jobId, hourStart }) {
+  await pool.query("DELETE FROM plan_runs WHERE job_id = $1 AND hour_start = $2", [jobId, hourStart]);
+}
+
+/**
+ * @typedef {Object} JobIssueRow
+ * @property {string} issue_key
+ * @property {string|null} task_id
+ * @property {string} file
+ * @property {boolean} deferred
+ */
+
+/**
+ * Every issue the job already stores, so a re-plan can tell which ones are new.
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @returns {Promise<JobIssueRow[]>}
+ */
+export async function listJobIssues(pool, jobId) {
+  const { rows } = await pool.query("SELECT issue_key, task_id, file, deferred FROM task_issues WHERE job_id = $1", [jobId]);
+  return rows;
+}
+
+/**
+ * @typedef {Object} IssueAppend
+ * @property {string} taskId An existing task.
+ * @property {IssueInput[]} issues New issues the task will fix.
+ * @property {IssueInput[]} [deferredIssues] New issues past the per-task limit, stored with no task.
+ */
+
+/**
+ * Adds issues to tasks that exist already. A task that is no longer queued or running gets nothing,
+ * and an issue the job already holds is left alone, so the call is safe to repeat.
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @param {Array<IssueAppend & { file: string }>} appends
+ * @returns {Promise<{ inserted: number }>} Rows written.
+ */
+export async function appendTaskIssues(pool, jobId, appends) {
+  if (appends.length === 0) return { inserted: 0 };
+  const payload = appends.map((append) => ({
+    task_id: append.taskId,
+    issues: append.issues.map((issue) => toIssueRecord(append.file, issue)),
+    deferred: (append.deferredIssues ?? []).map((issue) => toIssueRecord(append.file, issue))
+  }));
+  const { rows } = await pool.query(
+    `WITH input AS (
+       SELECT * FROM jsonb_to_recordset($2::jsonb) AS x(task_id bigint, issues jsonb, deferred jsonb)
+     ), live AS (
+       SELECT input.* FROM input JOIN tasks t ON t.id = input.task_id
+       WHERE t.job_id = $1::bigint AND t.status IN ('queued', 'running')
+     ), flat AS (
+       SELECT live.task_id, false AS deferred, i.*
+       FROM live CROSS JOIN LATERAL jsonb_to_recordset(live.issues)
+         AS i(issue_key text, rule text, rule_name text, message text, file text, line int)
+       UNION ALL
+       SELECT NULL::bigint, true, i.*
+       FROM live CROSS JOIN LATERAL jsonb_to_recordset(live.deferred)
+         AS i(issue_key text, rule text, rule_name text, message text, file text, line int)
+     ), new_issues AS (
+       INSERT INTO task_issues (task_id, job_id, issue_key, rule, rule_name, message, file, line, deferred)
+       SELECT task_id, $1::bigint, issue_key, rule, rule_name, message, file, line, deferred FROM flat
+       ON CONFLICT (job_id, issue_key) DO NOTHING
+       RETURNING 1
+     )
+     SELECT count(*)::int AS inserted FROM new_issues`,
+    [jobId, JSON.stringify(payload)]
+  );
+  return { inserted: rows[0].inserted };
+}
+
+/**
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @returns {Promise<Array<{ status: string, step: string|null, count: number }>>} Tasks grouped by status and step.
+ */
+export async function taskCounts(pool, jobId) {
+  const { rows } = await pool.query(
+    `SELECT status, step, count(*)::int AS count FROM tasks WHERE job_id = $1
+     GROUP BY status, step ORDER BY status, step NULLS FIRST`,
+    [jobId]
+  );
+  return rows;
+}
+
+/**
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @param {number} limit
+ * @returns {Promise<EventRow[]>} The newest events of the job, newest first.
+ */
+export async function recentEvents(pool, jobId, limit) {
+  const { rows } = await pool.query("SELECT * FROM events WHERE job_id = $1 ORDER BY id DESC LIMIT $2", [jobId, limit]);
+  return rows;
+}
+
+/**
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @param {string} kind
+ * @returns {Promise<EventRow[]>} Events of one kind, oldest first.
+ */
+export async function eventsOfKind(pool, jobId, kind) {
+  const { rows } = await pool.query("SELECT * FROM events WHERE job_id = $1 AND kind = $2 ORDER BY id", [jobId, kind]);
+  return rows;
+}
+
+/**
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @returns {Promise<Array<{ id: string, file: string, status: string, pr_url: string }>>} Tasks that have a pull request.
+ */
+export async function listPullRequests(pool, jobId) {
+  const { rows } = await pool.query(
+    "SELECT id, file, status, pr_url FROM tasks WHERE job_id = $1 AND pr_url IS NOT NULL ORDER BY id",
+    [jobId]
+  );
+  return rows;
+}
+
+/**
+ * @typedef {Object} WorkerRow
+ * @property {string} id
+ * @property {string} host
+ * @property {Date} last_seen
+ * @property {boolean} tirion_ok
+ * @property {boolean} vortex_ok
+ * @property {number} age_sec Seconds since last_seen, by the database's clock.
+ */
+
+/** A worker counts as online when it was seen this recently (seconds). */
+export const WORKER_ONLINE_SEC = 60;
+
+/**
+ * @param {Queryable} pool
+ * @returns {Promise<WorkerRow[]>} Every worker, most recently seen first.
+ */
+export async function listWorkers(pool) {
+  const { rows } = await pool.query(
+    `SELECT id, host, last_seen, tirion_ok, vortex_ok,
+            extract(epoch FROM now() - last_seen)::float8 AS age_sec
+     FROM workers ORDER BY last_seen DESC, id`
+  );
+  return rows;
 }
 
 /**

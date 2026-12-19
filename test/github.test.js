@@ -236,3 +236,30 @@ describe("shared/github PR lookup and changes", () => {
     assert.deepEqual(seen[0].args.slice(0, 2), ["repo", "view"]);
   });
 });
+
+describe("shared/github read-only repo calls", () => {
+  it("reads a repo endpoint with gh api and parses it", async () => {
+    const info = await client({ FAKE_GH_REPO_API: '{"permissions":{"push":false}}' }).getRepoJson(FORK);
+    assert.deepEqual(info, { permissions: { push: false } });
+    assert.deepEqual((await calls())[0].argv, ["api", `repos/${FORK}`]);
+    assert.equal((await calls())[0].token, TOKEN);
+  });
+
+  it("reads sub-resources and reports a missing file with gh's own text", async () => {
+    const github = client({ FAKE_GH_NO_WORKFLOW: "1" });
+    assert.deepEqual(await client().getRepoJson(FORK, "/actions/permissions"), { enabled: true, allowed_actions: "all" });
+    await assert.rejects(github.getRepoJson(FORK, "/contents/.github/workflows/sonar.yml?ref=main"), /404/);
+  });
+
+  it("refuses a bad repo or a suffix that is not a path under the repo", async () => {
+    await assert.rejects(client().getRepoJson("not a repo"), RepoRefusedError);
+    for (const suffix of ["/../../user", "actions", "/a b", "/x;y"]) {
+      await assert.rejects(client().getRepoJson(FORK, suffix), RepoRefusedError, suffix);
+    }
+  });
+
+  it("exposes the fork check", async () => {
+    await client().assertOurFork(FORK);
+    await assert.rejects(client({ FAKE_GH_LOGIN: "other" }).assertOurFork(FORK), RepoRefusedError);
+  });
+});
