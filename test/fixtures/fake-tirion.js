@@ -9,10 +9,35 @@
 //   FAKE_TIRION_IGNORE_SIGTERM   set to 1 to ignore SIGTERM (for the SIGKILL test)
 //   FAKE_TIRION_CHILD_PID_FILE   start a child process and write its pid here
 //   FAKE_TIRION_ARGS_FILE        write the arguments, working folder and environment here
+//   FAKE_TIRION_RUN_LOG          append one JSON line per fix run (not per `tirion vortex status`)
+//   FAKE_TIRION_EDIT             set to 1 to make a real change: the first `var ` becomes `let ` in the
+//                                file named by the `File:` line of the prompt (the fix prompt format)
+//   FAKE_TIRION_VORTEX_EXIT      exit code of `tirion vortex status` (default 0)
 import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 
 const env = process.env;
+
+if (process.argv[2] === "vortex") {
+  process.stdout.write("vortex: fake status\n");
+  process.exit(Number(env.FAKE_TIRION_VORTEX_EXIT ?? 0));
+}
+
+if (env.FAKE_TIRION_RUN_LOG) {
+  appendFileSync(env.FAKE_TIRION_RUN_LOG, `${JSON.stringify({ pid: process.pid, cwd: process.cwd() })}\n`);
+}
+
+function editFile() {
+  const promptArg = process.argv[process.argv.indexOf("--prompt") + 1] ?? "";
+  const prompt = readFileSync(promptArg.replace(/^@/, ""), "utf8");
+  const file = /^File: (.+)$/m.exec(prompt)?.[1];
+  if (!file) return;
+  const target = path.join(process.cwd(), file);
+  writeFileSync(target, readFileSync(target, "utf8").replace("var ", "let "));
+}
+
+if (env.FAKE_TIRION_EDIT === "1") editFile();
 
 if (env.FAKE_TIRION_ARGS_FILE) {
   writeFileSync(env.FAKE_TIRION_ARGS_FILE, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env }));

@@ -1,6 +1,9 @@
 // @ts-check
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { redact } from "../shared/redact.js";
+
+const execFileAsync = promisify(execFile);
 
 /**
  * Runs `tirion --prompt` headless and turns its JSONL stream into one result
@@ -271,4 +274,33 @@ export function runTirion({ promptPath, cwd, timeoutSec, accessArgs = [], env = 
     child.on("error", (error) => settle(null, `could not start ${command}: ${error.message}`));
     child.on("close", (code) => settle(code));
   });
+}
+
+/**
+ * @typedef {Object} TirionStatus
+ * @property {boolean} tirionOk The tirion program started.
+ * @property {boolean} vortexOk `tirion vortex status` exited 0: Vortex is set up for headless runs.
+ * @property {string} detail One masked line saying why something is not ok. Empty when both are.
+ */
+
+/**
+ * Asks `tirion vortex status` whether Tirion and Vortex work on this machine. Never rejects: a
+ * missing program, a timeout or a failed check is a result with a reason, because a worker must
+ * start (and say what is wrong) even when Tirion is unavailable.
+ * @param {{ command?: string, env?: NodeJS.ProcessEnv, timeoutMs?: number }} [options]
+ * @returns {Promise<TirionStatus>}
+ */
+export async function checkTirionStatus({ command = "tirion", env = process.env, timeoutMs = 20_000 } = {}) {
+  try {
+    await execFileAsync(command, ["vortex", "status"], { env, timeout: timeoutMs });
+    return { tirionOk: true, vortexOk: true, detail: "" };
+  } catch (error) {
+    const failure = /** @type {{ code?: number|string, killed?: boolean, stderr?: string, stdout?: string, message?: string }} */ (error);
+    if (failure.killed) return { tirionOk: false, vortexOk: false, detail: `tirion vortex status timed out after ${timeoutMs} ms` };
+    if (typeof failure.code !== "number") {
+      return { tirionOk: false, vortexOk: false, detail: redact(`could not run ${command}: ${failure.message ?? failure.code}`).slice(0, ERROR_TEXT_MAX_CHARS) };
+    }
+    const text = (failure.stderr || failure.stdout || `exit code ${failure.code}`).trim().split("\n")[0];
+    return { tirionOk: true, vortexOk: false, detail: redact(`vortex is not ready: ${text}`).slice(0, ERROR_TEXT_MAX_CHARS) };
+  }
 }

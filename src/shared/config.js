@@ -12,6 +12,11 @@
  * @property {number} maxClaims
  * @property {number} maxIssuesPerTask
  * @property {number} maxDiffLines
+ * @property {number} idleSleepMs How long a worker waits when no task can be claimed.
+ * @property {number} analysisPollMs How often the Verifier asks SonarQube whether the pushed commit was analysed.
+ * @property {number} prIntervalMs Least time between two PRs of one worker.
+ * @property {string|null} jobId The job a worker serves. Null for roles that serve none.
+ * @property {string} harnessDir Folder of the Omega harness and of the worker's local saved state.
  * @property {Readonly<{ hostUrl: string, token: string, organization: string, targetProjectKey: string }>} sonar
  * @property {Readonly<{ token: string, targetRepo: string, botName: string, botEmail: string, owner: string }>} github Owner is the account that must own the fork; empty means the token's own account.
  * @property {Readonly<{ budgetUsd: number }>} model
@@ -48,7 +53,11 @@ const POSITIVE_INTS = [
   ["maxAttempts", "MAX_ATTEMPTS"],
   ["maxClaims", "MAX_CLAIMS"],
   ["maxIssuesPerTask", "MAX_ISSUES_PER_TASK"],
-  ["maxDiffLines", "MAX_DIFF_LINES"]
+  ["maxDiffLines", "MAX_DIFF_LINES"],
+  ["idleSleepMs", "IDLE_SLEEP_MS"],
+  ["analysisPollMs", "ANALYSIS_POLL_MS"],
+  ["prIntervalMs", "PR_INTERVAL_MS"],
+  ["jobId", "JOB_ID"]
 ];
 
 /**
@@ -118,6 +127,11 @@ export function loadConfig(env = process.env, options = {}) {
     maxClaims: env.MAX_CLAIMS || "3",
     maxIssuesPerTask: env.MAX_ISSUES_PER_TASK || "5",
     maxDiffLines: env.MAX_DIFF_LINES || "30",
+    idleSleepMs: env.IDLE_SLEEP_MS || "30000",
+    analysisPollMs: env.ANALYSIS_POLL_MS || "20000",
+    prIntervalMs: env.PR_INTERVAL_MS || "60000",
+    jobId: env.JOB_ID || "",
+    harnessDir: env.OMEGA_HARNESS_DIR || `.omega/${role === "worker" ? env.WORKER_ID : "control"}`,
     sonarHostUrl: env.SONAR_HOST_URL || "https://sonarcloud.io",
     sonarToken: env.SONAR_TOKEN,
     sonarOrganization: env.SONAR_ORGANIZATION,
@@ -181,6 +195,11 @@ export function loadConfig(env = process.env, options = {}) {
     maxClaims: Number(raw.maxClaims),
     maxIssuesPerTask: Number(raw.maxIssuesPerTask),
     maxDiffLines: Number(raw.maxDiffLines),
+    idleSleepMs: Number(raw.idleSleepMs),
+    analysisPollMs: Number(raw.analysisPollMs),
+    prIntervalMs: Number(raw.prIntervalMs),
+    jobId: raw.jobId ? String(raw.jobId) : null,
+    harnessDir: /** @type {string} */ (raw.harnessDir),
     sonar: Object.freeze({
       hostUrl: /** @type {string} */ (raw.sonarHostUrl),
       token: /** @type {string} */ (raw.sonarToken),

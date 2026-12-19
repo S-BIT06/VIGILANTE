@@ -341,6 +341,91 @@ export async function setJobStatus(pool, jobId, status, stopReason = null) {
 
 /**
  * @param {Queryable} pool
+ * @param {string|number} taskId
+ * @returns {Promise<TaskRow|null>}
+ */
+export async function getTask(pool, taskId) {
+  const { rows } = await pool.query("SELECT * FROM tasks WHERE id = $1", [taskId]);
+  return rows[0] ?? null;
+}
+
+/**
+ * @typedef {Object} EventRow
+ * @property {string} id
+ * @property {string} job_id
+ * @property {string|null} task_id
+ * @property {string|null} worker
+ * @property {string|null} ticket
+ * @property {string} kind
+ * @property {Record<string, any>} detail
+ * @property {Date} at
+ */
+
+/**
+ * The events of one task, oldest first.
+ * @param {Queryable} pool
+ * @param {string|number} taskId
+ * @returns {Promise<EventRow[]>}
+ */
+export async function listEvents(pool, taskId) {
+  const { rows } = await pool.query("SELECT * FROM events WHERE task_id = $1 ORDER BY id", [taskId]);
+  return rows;
+}
+
+/**
+ * @typedef {Object} TaskIssueRow
+ * @property {string} issue_key
+ * @property {string} rule
+ * @property {string} rule_name
+ * @property {string} message
+ * @property {string} file
+ * @property {number} line
+ * @property {boolean} deferred
+ */
+
+/**
+ * The issues a task fixes (deferred ones belong to no task).
+ * @param {Queryable} pool
+ * @param {string|number} taskId
+ * @returns {Promise<TaskIssueRow[]>}
+ */
+export async function listTaskIssues(pool, taskId) {
+  const { rows } = await pool.query(
+    `SELECT issue_key, rule, rule_name, message, file, line, deferred
+     FROM task_issues WHERE task_id = $1 AND NOT deferred ORDER BY line, issue_key`,
+    [taskId]
+  );
+  return rows;
+}
+
+/**
+ * What the tasks of a job have cost so far, for the budget check.
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @returns {Promise<number>} US dollars.
+ */
+export async function jobSpend(pool, jobId) {
+  const { rows } = await pool.query("SELECT COALESCE(sum(cost_usd), 0)::float8 AS spent FROM tasks WHERE job_id = $1", [jobId]);
+  return rows[0].spent;
+}
+
+/**
+ * Registers a worker, or refreshes its row after a restart.
+ * @param {Queryable} pool
+ * @param {{ id: string, host?: string, tirionOk: boolean, vortexOk: boolean }} worker
+ * @returns {Promise<void>}
+ */
+export async function upsertWorker(pool, { id, host = os.hostname(), tirionOk, vortexOk }) {
+  await pool.query(
+    `INSERT INTO workers (id, host, last_seen, tirion_ok, vortex_ok) VALUES ($1, $2, now(), $3, $4)
+     ON CONFLICT (id) DO UPDATE
+       SET host = EXCLUDED.host, last_seen = now(), tirion_ok = EXCLUDED.tirion_ok, vortex_ok = EXCLUDED.vortex_ok`,
+    [id, host, tirionOk, vortexOk]
+  );
+}
+
+/**
+ * @param {Queryable} pool
  * @param {string|number} jobId
  * @returns {Promise<TaskRow[]>}
  */

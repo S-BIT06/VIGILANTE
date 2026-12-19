@@ -116,3 +116,35 @@ export async function pushBranch({ dir, branch, token, remote = "origin" }) {
     env: auth.env
   });
 }
+
+/**
+ * @param {string} repoDir
+ * @param {string} commit
+ * @returns {Promise<boolean>} True when the commit is in the repository's object store.
+ */
+export async function hasCommit(repoDir, commit) {
+  assertSafeRef("commit", commit);
+  try {
+    await runGit(["cat-file", "-e", `${commit}^{commit}`], { cwd: repoDir });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pushes a commit that another worker pushed to its own branch onto a new branch of ours (the
+ * takeover case). It fetches first, because the commit may exist only on the old branch. Never forces.
+ * @param {{ repoDir: string, commit: string, branch: string, token?: string, remote?: string }} args
+ * @returns {Promise<boolean>} False when the commit exists neither here nor on the remote: the other
+ *   worker died after recording it and before its push arrived, so there is nothing to push.
+ */
+export async function pushCommitToBranch({ repoDir, commit, branch, token, remote = "origin" }) {
+  assertSafeRef("branch", branch);
+  assertSafeRef("remote", remote);
+  const auth = authFor(token);
+  await runGit([...auth.args, "fetch", remote], { cwd: repoDir, env: auth.env });
+  if (!(await hasCommit(repoDir, commit))) return false;
+  await runGit([...auth.args, "push", remote, `${commit}:refs/heads/${branch}`], { cwd: repoDir, env: auth.env });
+  return true;
+}

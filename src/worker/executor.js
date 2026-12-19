@@ -67,7 +67,7 @@ export const DEFAULT_ACCESS_ARGS = Object.freeze(["--access", "workspace"]);
 export const DEFAULT_SETTINGS_PATH = fileURLToPath(new URL("../../tirion-settings.toml", import.meta.url));
 /** Variables Tirion must not see. Its own provider key is not in this list. */
 const SECRET_ENV_NAMES = ["GITHUB_TOKEN", "GH_TOKEN", "SONAR_TOKEN", "DATABASE_URL"];
-const NETWORK_ERROR = /could not resolve host|unable to access|connection (?:timed out|reset|refused)|early eof|hung up unexpectedly|network is unreachable|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|operation timed out/i;
+export const NETWORK_ERROR = /could not resolve host|unable to access|connection (?:timed out|reset|refused)|early eof|hung up unexpectedly|network is unreachable|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|operation timed out/i;
 const ERROR_MAX_CHARS = 2000;
 
 /**
