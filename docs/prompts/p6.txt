@@ -17,7 +17,7 @@ Project rules:
 You are running headless: there is no human to answer questions. Do not ask; make the reasonable choice the design doc implies and note it in your final message. Do not run `npm install` (no network); every allowed dependency is already installed. Do not run git commit or push. Start by writing a short plan, then build it, then run the checks.
 
 Task: the worker process that ties it together and survives being killed (ARCHITECTURE.md §5, §6).
-Read ../omega-ref/examples/cookbook/ recipe 39 (crash-safe workflow) and 52 first, and use Omega's
+Read .omega-ref/ recipe 39 (crash-safe workflow) and 52 first, and use Omega's
 saved state the way they show — for resuming on the SAME machine only. The tasks row in PostgreSQL
 stays the source of truth.
 

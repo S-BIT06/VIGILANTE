@@ -45,9 +45,10 @@ Task: the Planner agent and a SonarQube Cloud client (ARCHITECTURE.md §3 "Safe 
    - first 5 issues of a file -> the task; the rest -> task_issues with deferred = true,
    - insertTasks; recordEvent 'plan' with counts { found, safe, tasks, deferred, unsafeByReason }.
    - Pure logic (filter/group/rank) is separate from I/O so it is unit-tested without a database.
-6. Wire the planner as an Omega agent process (defineAgentProcess, duty text, scopes) the same way
-   the existing greeter is wired. Read ../omega-ref/examples/cookbook/ recipe 41 for the scheduled
-   (start + hourly) pattern and follow it.
+6. Wire the planner as an Omega agent process (defineAgentProcess, clear duty text, scopes) the same
+   way the existing greeter in src/agents/ is wired, plus `npm run plan -- --job <id>` (src/control/planCli.js)
+   that loads config (role 'control'), builds deps and runs it once. The hourly schedule comes in Prompt 7;
+   .omega-ref/41-nightly-scheduled-agent/ shows Omega's pattern for it — read it, do not implement it now.
 
 Done when: unit tests pass; running `npm run plan -- --job <id>` against the real async fork prints
 the counts and the tasks appear in PostgreSQL; running it twice adds nothing.

@@ -18,7 +18,7 @@ You are running headless: there is no human to answer questions. Do not ask; mak
 
 Task: the Executor (ARCHITECTURE.md §7). It edits code ONLY by calling Tirion. Read first:
 docs/tirion-help/*.txt, test/fixtures/tirion-sample.jsonl and tirion-quota.*, and
-../omega-ref/examples/cookbook/ recipe 52 (a coding agent as a worker).
+.omega-ref/ recipe 52 (a coding agent as a worker).
 
 1. src/worker/worktree.js
    - prepareWorktree({ repoDir, taskId, ticket, baseRef }) -> { dir, branch }:

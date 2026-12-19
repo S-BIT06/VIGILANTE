@@ -83,7 +83,7 @@ mkdir ~/sharik-layla && cd ~/sharik-layla && git init --object-format=sha1 -b ma
 - [ ] Save `tirion help headless`, `tirion help permissions` and `tirion help permission-rules` into `docs/tirion-help/*.txt`. Tirion reads them in Prompt 4.
 
 **Omega reference**
-- [ ] `git clone --depth 1 https://github.com/future-agi/omega ../omega-ref`. Prompts point Tirion at cookbook recipes **39** (crash-safe workflow), **41** (nightly scheduled agent) and **52** (a coding agent as a worker) in `../omega-ref/examples/cookbook/`.
+- [ ] `git clone --depth 1 https://github.com/future-agi/omega ../omega-ref`. Prompts point Tirion at cookbook recipes **39** (crash-safe workflow), **41** (nightly scheduled agent) and **52** (a coding agent as a worker) in `.omega-ref/`.
 
 ---
 
@@ -239,9 +239,10 @@ Task: the Planner agent and a SonarQube Cloud client (ARCHITECTURE.md §3 "Safe 
    - first 5 issues of a file -> the task; the rest -> task_issues with deferred = true,
    - insertTasks; recordEvent 'plan' with counts { found, safe, tasks, deferred, unsafeByReason }.
    - Pure logic (filter/group/rank) is separate from I/O so it is unit-tested without a database.
-6. Wire the planner as an Omega agent process (defineAgentProcess, duty text, scopes) the same way
-   the existing greeter is wired. Read ../omega-ref/examples/cookbook/ recipe 41 for the scheduled
-   (start + hourly) pattern and follow it.
+6. Wire the planner as an Omega agent process (defineAgentProcess, clear duty text, scopes) the same
+   way the existing greeter in src/agents/ is wired, plus `npm run plan -- --job <id>` (src/control/planCli.js)
+   that loads config (role 'control'), builds deps and runs it once. The hourly schedule comes in Prompt 7;
+   .omega-ref/41-nightly-scheduled-agent/ shows Omega's pattern for it — read it, do not implement it now.
 
 Done when: unit tests pass; running `npm run plan -- --job <id>` against the real async fork prints
 the counts and the tasks appear in PostgreSQL; running it twice adds nothing.
@@ -256,7 +257,7 @@ the counts and the tasks appear in PostgreSQL; running it twice adds nothing.
 ```
 Task: the Executor (ARCHITECTURE.md §7). It edits code ONLY by calling Tirion. Read first:
 docs/tirion-help/*.txt, test/fixtures/tirion-sample.jsonl and tirion-quota.*, and
-../omega-ref/examples/cookbook/ recipe 52 (a coding agent as a worker).
+.omega-ref/ recipe 52 (a coding agent as a worker).
 
 1. src/worker/worktree.js
    - prepareWorktree({ repoDir, taskId, ticket, baseRef }) -> { dir, branch }:
@@ -349,7 +350,7 @@ branch from Prompt 4 opens one draft PR on the FORK (never caolan/async) and mar
 
 ```
 Task: the worker process that ties it together and survives being killed (ARCHITECTURE.md §5, §6).
-Read ../omega-ref/examples/cookbook/ recipe 39 (crash-safe workflow) and 52 first, and use Omega's
+Read .omega-ref/ recipe 39 (crash-safe workflow) and 52 first, and use Omega's
 saved state the way they show — for resuming on the SAME machine only. The tasks row in PostgreSQL
 stays the source of truth.
 

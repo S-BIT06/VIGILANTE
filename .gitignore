@@ -44,3 +44,4 @@ Thumbs.db
 
 # Tirion build session logs (session IDs are recorded in docs/build-log.md)
 .tirion-build/
+.omega-ref/
