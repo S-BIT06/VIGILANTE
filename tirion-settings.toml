@@ -1,0 +1,41 @@
+# Tirion permission rules for the Executor (docs/ARCHITECTURE.md section 7).
+#
+# The worker runs `tirion --prompt ... --prompt-permission-mode fail-on-ask`, so anything these
+# rules do not allow stops the run instead of waiting for a person. The Executor copies this file
+# into each task worktree and sets TIRION_TRUST_WORKSPACE_PERMISSIONS=1, because Tirion ignores
+# shared rules in a folder until someone approves them.
+#
+# Tirion's own defaults already allow editing files and running ordinary commands, so this file
+# has no allow rules: a rule that only repeats a default would do nothing. It only denies. Every
+# command not denied here is allowed by that default, and the diff guard (exactly one file
+# changed, at most 30 lines) is the final check on what Tirion did. Tirion edits files; the
+# Executor owns git and the credentials.
+
+[permissions]
+deny = [
+  # The Executor commits and pushes, never Tirion. Pushing would also publish work before the
+  # diff guard has looked at it.
+  "Bash(git push*)",
+  "Bash(git * push*)",
+  "Bash(git commit*)",
+  "Bash(git reset*)",
+  "Bash(git checkout*)",
+  "Bash(git clean*)",
+
+  # No deleting files. A deleted file would also fail the diff guard; this stops it earlier.
+  "Bash(rm *)",
+  "Bash(git rm *)",
+
+  # The fix prompt names the one mocha command to run. Never `npm test` in the target repo: it
+  # runs eslint --fix and rewrites files. No other npm scripts, installs or linters either.
+  "Bash(npm test*)",
+  "Bash(npm run *)",
+  "Bash(npm install*)",
+  "Bash(npm i *)",
+  "Bash(npx eslint*)",
+
+  # No web access: a fix is made from the repo alone, and fetched text could carry instructions.
+  "WebFetch(*)",
+  "WebSearch(*)",
+  "Net(*)",
+]

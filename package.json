@@ -15,6 +15,7 @@
     "coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
     "lint:secrets": "node scripts/lint-secrets.js",
     "plan": "node --env-file-if-exists=.env src/control/planCli.js",
+    "execute-one": "node --env-file-if-exists=.env src/worker/executeOneCli.js",
     "migrate": "node --env-file-if-exists=.env src/shared/migrate.js",
     "test:claims-stress": "node --env-file-if-exists=.env scripts/claims-stress.js"
   },
