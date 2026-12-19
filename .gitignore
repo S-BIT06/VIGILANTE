@@ -1,4 +1,3 @@
-
 # Dependencies
 node_modules/
 .pnpm-store/
@@ -25,7 +24,6 @@ out/
 .worktrees/
 tmp/
 *.tmp
-*.log
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal
@@ -35,6 +33,8 @@ tmp/
 logs/
 npm-debug.log*
 .scannerwork/
+*.log
+!runs/**
 
 # OS & editor files
 .DS_Store

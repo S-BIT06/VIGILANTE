@@ -1,0 +1,188 @@
+// @ts-check
+
+/**
+ * @typedef {Object} Config
+ * @property {string} databaseUrl
+ * @property {string} workerId
+ * @property {string} jobWindowTz
+ * @property {number} heartbeatMs
+ * @property {number} leaseSeconds
+ * @property {number} tirionTimeoutSec
+ * @property {number} maxAttempts
+ * @property {number} maxClaims
+ * @property {number} maxIssuesPerTask
+ * @property {number} maxDiffLines
+ * @property {Readonly<{ hostUrl: string, token: string, organization: string, targetProjectKey: string }>} sonar
+ * @property {Readonly<{ token: string, targetRepo: string, botName: string, botEmail: string }>} github
+ * @property {Readonly<{ budgetUsd: number }>} model
+ * @property {string} runsDir
+ */
+
+const VALID_ROLES = ["control", "worker"];
+
+const REQUIRED = {
+  control: [
+    "DATABASE_URL",
+    "SONAR_TOKEN",
+    "SONAR_ORGANIZATION",
+    "SONAR_PROJECT_KEY",
+    "GITHUB_TOKEN",
+    "GITHUB_REPO"
+  ],
+  worker: [
+    "DATABASE_URL",
+    "WORKER_ID",
+    "SONAR_TOKEN",
+    "SONAR_ORGANIZATION",
+    "SONAR_PROJECT_KEY",
+    "GITHUB_TOKEN",
+    "GITHUB_REPO"
+  ]
+};
+
+const POSITIVE_INTS = [
+  ["heartbeatMs", "HEARTBEAT_MS"],
+  ["leaseSeconds", "LEASE_SECONDS"],
+  ["tirionTimeoutSec", "TIRION_TIMEOUT_SEC"],
+  ["maxAttempts", "MAX_ATTEMPTS"],
+  ["maxClaims", "MAX_CLAIMS"],
+  ["maxIssuesPerTask", "MAX_ISSUES_PER_TASK"],
+  ["maxDiffLines", "MAX_DIFF_LINES"]
+];
+
+/**
+ * Validates whether a value is a positive integer.
+ * @param {any} val
+ * @returns {boolean}
+ */
+function isPositiveInt(val) {
+  if (typeof val !== "string" && typeof val !== "number") return false;
+  const n = Number(val);
+  return Number.isInteger(n) && n > 0;
+}
+
+/**
+ * Validates whether a value is a positive number.
+ * @param {any} val
+ * @returns {boolean}
+ */
+function isPositiveNum(val) {
+  if (typeof val !== "string" && typeof val !== "number") return false;
+  const n = Number(val);
+  return !Number.isNaN(n) && n > 0;
+}
+
+/**
+ * Validates repository format "owner/name" (allowing dots).
+ * @param {any} val
+ * @returns {boolean}
+ */
+function isValidRepo(val) {
+  if (typeof val !== "string") return false;
+  return /^[a-zA-Z0-9_\-]+\/[a-zA-Z0-9_\-\.]+$/.test(val);
+}
+
+/**
+ * @param {NodeJS.ProcessEnv} [env=process.env]
+ * @param {{ role?: string }} [options={}]
+ * @returns {Readonly<Config>}
+ */
+export function loadConfig(env = process.env, options = {}) {
+  const role = options.role || "control";
+  if (!VALID_ROLES.includes(role)) {
+    throw new Error(`Invalid role: ${role}`);
+  }
+
+  /** @type {Record<string, string | undefined>} */
+  const raw = {
+    databaseUrl: env.DATABASE_URL,
+    workerId: role === "worker" ? env.WORKER_ID : (env.WORKER_ID || "control"),
+    jobWindowTz: env.JOB_WINDOW_TZ || "Asia/Kolkata",
+    heartbeatMs: env.HEARTBEAT_MS || "10000",
+    leaseSeconds: env.LEASE_SECONDS || "45",
+    tirionTimeoutSec: env.TIRION_TIMEOUT_SEC || "600",
+    maxAttempts: env.MAX_ATTEMPTS || "2",
+    maxClaims: env.MAX_CLAIMS || "3",
+    maxIssuesPerTask: env.MAX_ISSUES_PER_TASK || "5",
+    maxDiffLines: env.MAX_DIFF_LINES || "30",
+    sonarHostUrl: env.SONAR_HOST_URL || "https://sonarcloud.io",
+    sonarToken: env.SONAR_TOKEN,
+    sonarOrganization: env.SONAR_ORGANIZATION,
+    sonarTargetProjectKey: env.SONAR_PROJECT_KEY,
+    githubToken: env.GITHUB_TOKEN,
+    githubTargetRepo: env.GITHUB_REPO,
+    githubBotName: env.GITHUB_BOT_NAME || "sharik-layla-bot",
+    githubBotEmail: env.GITHUB_BOT_EMAIL || "bot@sharik-layla.local",
+    budgetUsd: env.BUDGET_USD || "10.00",
+    runsDir: env.RUNS_DIR || "runs"
+  };
+
+  /** @type {string[]} */
+  const missing = [];
+  /** @type {string[]} */
+  const invalid = [];
+
+  const requiredList = REQUIRED[/** @type {'control'|'worker'} */ (role)];
+  for (const envName of requiredList) {
+    if (!env[envName]) {
+      missing.push(envName);
+    }
+  }
+
+  for (const [prop, envName] of POSITIVE_INTS) {
+    const val = env[envName];
+    if (val !== undefined && !isPositiveInt(raw[prop])) {
+      invalid.push(envName);
+    }
+  }
+
+  if (env.BUDGET_USD !== undefined && !isPositiveNum(raw.budgetUsd)) {
+    invalid.push("BUDGET_USD");
+  }
+
+  if (env.GITHUB_REPO !== undefined && !isValidRepo(raw.githubTargetRepo)) {
+    invalid.push("GITHUB_REPO");
+  }
+
+  if (missing.length > 0 || invalid.length > 0) {
+    const parts = [];
+    if (missing.length > 0) {
+      parts.push(`Missing required configuration: ${missing.join(", ")}`);
+    }
+    if (invalid.length > 0) {
+      parts.push(`Invalid configuration: ${invalid.join(", ")}`);
+    }
+    throw new Error(parts.join(". "));
+  }
+
+  const config = Object.freeze({
+    databaseUrl: /** @type {string} */ (raw.databaseUrl),
+    workerId: /** @type {string} */ (raw.workerId),
+    jobWindowTz: /** @type {string} */ (raw.jobWindowTz),
+    heartbeatMs: Number(raw.heartbeatMs),
+    leaseSeconds: Number(raw.leaseSeconds),
+    tirionTimeoutSec: Number(raw.tirionTimeoutSec),
+    maxAttempts: Number(raw.maxAttempts),
+    maxClaims: Number(raw.maxClaims),
+    maxIssuesPerTask: Number(raw.maxIssuesPerTask),
+    maxDiffLines: Number(raw.maxDiffLines),
+    sonar: Object.freeze({
+      hostUrl: /** @type {string} */ (raw.sonarHostUrl),
+      token: /** @type {string} */ (raw.sonarToken),
+      organization: /** @type {string} */ (raw.sonarOrganization),
+      targetProjectKey: /** @type {string} */ (raw.sonarTargetProjectKey)
+    }),
+    github: Object.freeze({
+      token: /** @type {string} */ (raw.githubToken),
+      targetRepo: /** @type {string} */ (raw.githubTargetRepo),
+      botName: /** @type {string} */ (raw.githubBotName),
+      botEmail: /** @type {string} */ (raw.githubBotEmail)
+    }),
+    model: Object.freeze({
+      budgetUsd: Number(raw.budgetUsd)
+    }),
+    runsDir: /** @type {string} */ (raw.runsDir)
+  });
+
+  return config;
+}
