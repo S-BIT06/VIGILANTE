@@ -1,0 +1,247 @@
+{
+    "total": 412,
+    "p": 1,
+    "ps": 4,
+    "paging": {
+        "pageIndex": 1,
+        "pageSize": 4,
+        "total": 412
+    },
+    "effortTotal": 2087,
+    "debtTotal": 2087,
+    "issues": [
+        {
+            "key": "AaAPy7wa4DGxHwIbTKiY",
+            "rule": "javascript:S9115",
+            "severity": "MAJOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/components/filterCriteria/timePeriod/TimePeriod/TimePeriod.test.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 300,
+            "hash": "2e206210eb18d8986096dbcbaeda2350",
+            "textRange": {
+                "startLine": 300,
+                "endLine": 300,
+                "startOffset": 4,
+                "endOffset": 18
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Handle the promise returned by async event method `type` so the test waits for the interaction to finish.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "testing-library",
+                "tests"
+            ],
+            "creationDate": "2025-12-17T14:47:07+0000",
+            "updateDate": "2026-08-17T12:56:06+0000",
+            "type": "BUG",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "LOGICAL",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "RELIABILITY",
+                    "severity": "MEDIUM"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "lastChangeAnalysisUuid": "76dcd6f7-3a4b-47cb-8a16-34fd7b6dfc97",
+            "lastChangeSource": "ANALYSIS",
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AaD3kF2knLaqUaijm0NH",
+            "rule": "javascript:S9383",
+            "severity": "MAJOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 110,
+            "hash": "682501fcfa7135a249cf4f0c43fb4466",
+            "textRange": {
+                "startLine": 110,
+                "endLine": 110,
+                "startOffset": 6,
+                "endOffset": 102
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "async",
+                "es2017",
+                "promise",
+                "type-dependent"
+            ],
+            "creationDate": "2025-12-12T15:29:33+0000",
+            "updateDate": "2026-10-01T13:02:57+0000",
+            "type": "BUG",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "LOGICAL",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "RELIABILITY",
+                    "severity": "MEDIUM"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "lastChangeAnalysisUuid": "3a111d30-e5da-43bd-b880-2fd08bb45627",
+            "lastChangeSource": "ANALYSIS",
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AZm6rImLg-C5Z_YC3utG",
+            "rule": "javascript:S7772",
+            "severity": "MINOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/setupTests.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 12,
+            "hash": "d6bc18cc25a8cff5a1989431c2642120",
+            "textRange": {
+                "startLine": 12,
+                "endLine": 12,
+                "startOffset": 23,
+                "endOffset": 31
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Prefer `node:crypto` over `crypto`.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "convention",
+                "import",
+                "nodejs"
+            ],
+            "creationDate": "2025-02-20T18:53:45+0000",
+            "updateDate": "2025-10-06T17:57:22+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "CONVENTIONAL",
+            "cleanCodeAttributeCategory": "CONSISTENT",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "MEDIUM"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AaD3kF-cnLaqUaijm0NM",
+            "rule": "javascript:S9383",
+            "severity": "MAJOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/components/bulkDataFiles/BulkDataFiles/BulkDataFiles.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 37,
+            "hash": "82409b9ee1336240c6167d098b356d70",
+            "textRange": {
+                "startLine": 37,
+                "endLine": 37,
+                "startOffset": 6,
+                "endOffset": 120
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "async",
+                "es2017",
+                "promise",
+                "type-dependent"
+            ],
+            "creationDate": "2024-12-16T15:03:50+0000",
+            "updateDate": "2026-10-01T13:02:57+0000",
+            "type": "BUG",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "LOGICAL",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "RELIABILITY",
+                    "severity": "MEDIUM"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "lastChangeAnalysisUuid": "3a111d30-e5da-43bd-b880-2fd08bb45627",
+            "lastChangeSource": "ANALYSIS",
+            "producer": "SCANNER"
+        }
+    ],
+    "components": [
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/components/bulkDataFiles/BulkDataFiles/BulkDataFiles.js",
+            "uuid": "AX-uFLD-DE-sPcKH-m4O",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "BulkDataFiles.js",
+            "longName": "src/components/bulkDataFiles/BulkDataFiles/BulkDataFiles.js",
+            "path": "src/components/bulkDataFiles/BulkDataFiles/BulkDataFiles.js"
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/components/filterCriteria/timePeriod/TimePeriod/TimePeriod.test.js",
+            "uuid": "AXpUg9ILSTOs3RiOJLVn",
+            "enabled": true,
+            "qualifier": "UTS",
+            "name": "TimePeriod.test.js",
+            "longName": "src/components/filterCriteria/timePeriod/TimePeriod/TimePeriod.test.js",
+            "path": "src/components/filterCriteria/timePeriod/TimePeriod/TimePeriod.test.js"
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui",
+            "uuid": "AXhbm9ZMrpT79YhHAQOY",
+            "enabled": true,
+            "qualifier": "TRK",
+            "name": "\"EPA CAMD EASEY CAMPD UI\"",
+            "longName": "\"EPA CAMD EASEY CAMPD UI\""
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/setupTests.js",
+            "uuid": "AXhboGz3MtwvSXpgkyIW",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "setupTests.js",
+            "longName": "src/setupTests.js",
+            "path": "src/setupTests.js"
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+            "uuid": "AX-uFLD-DE-sPcKH-m4M",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "CustomDataDownload.js",
+            "longName": "src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+            "path": "src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js"
+        }
+    ],
+    "organizations": [
+        {
+            "key": "us-epa-camd",
+            "name": "EPA CAMD IPT"
+        }
+    ],
+    "facets": []
+}
