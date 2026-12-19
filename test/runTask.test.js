@@ -1,7 +1,8 @@
 // @ts-check
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { backoffSeconds, runTask, stageFor } from "../src/worker/runTask.js";
+import { backoffSeconds, stageFor } from "../src/worker/runTask.js";
+import { runTask } from "../src/worker/taskWorkflow.js";
 import { createDeps, createOutside, createStore } from "./support/fakeTaskStore.js";
 
 /**
@@ -78,7 +79,7 @@ describe("worker/runTask: resuming from each step", () => {
     await t.run();
     assert.equal(callsTo(t.calls, "execute")[0].commit, "c0");
     assert.equal(t.outside.tirionRuns, 1);
-    assert.deepEqual(t.events[0], { kind: "takeover", detail: { fromStep: "fixing", previousBranch: null, sameMachine: false } });
+    assert.deepEqual(t.events[0], { kind: "takeover", detail: { fromStep: "fixing", previousBranch: null } });
   });
 
   it("step 'pushed' on our own branch goes straight to the Verifier", async () => {
@@ -120,12 +121,6 @@ describe("worker/runTask: resuming from each step", () => {
     assert.equal(t.outside.tirionRuns, 0);
     assert.equal(callsTo(t.calls, "verify").length, 0);
     assert.equal(callsTo(t.calls, "openPr").length, 1);
-  });
-
-  it("reports a takeover on the same machine when the saved state said so", async () => {
-    const t = setup({ step: "pushed", commit: "c0", branch: OWN }, { sameMachine: true });
-    await t.run();
-    assert.equal(t.events[0].detail.sameMachine, true);
   });
 
   it("starts the fix when a pushed step has no commit to continue from", () => {
@@ -407,19 +402,6 @@ describe("worker/runTask: stopping", () => {
     assert.equal(callsTo(t.calls, "verify").length, 0);
     assert.equal(t.store.row.step, "pushed");
     assert.equal(t.store.row.status, "running");
-  });
-
-  it("does not fail the task when the local saved state cannot be written", async () => {
-    const logs = /** @type {string[]} */ ([]);
-    const t = setup({}, {
-      saveProgress: async () => {
-        throw new Error("disk full");
-      },
-      log: (message) => logs.push(message)
-    });
-    const result = await t.run();
-    assert.equal(result.outcome, "done");
-    assert.ok(logs.includes("local state not saved"));
   });
 });
 

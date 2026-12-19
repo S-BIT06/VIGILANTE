@@ -1,6 +1,7 @@
 // @ts-check
 import { fencedUpdate, listTaskIssues, recordEvent } from "../shared/db.js";
 import { sleepUnlessAborted } from "../shared/time.js";
+import { createTaskCheckpoints } from "./checkpoints.js";
 import { createExecutorDeps, execute } from "./executor.js";
 import { pushCommitToBranch } from "./git.js";
 import { createOpenPrDeps, openOrReusePr } from "./openPr.js";
@@ -18,11 +19,9 @@ import { ensureWorktreeAt } from "./worktree.js";
  * @property {import("../shared/db.js").Queryable} pool
  * @property {import("../shared/db.js").TaskRow} task The row returned by claimTask.
  * @property {Pick<ReturnType<typeof import("../shared/github.js").createGithub>, "listPrsByLabel" | "createDraftPr" | "markReady" | "closePr">} github One client per worker, so the PR rate limit holds across tasks.
- * @property {ReturnType<typeof import("./localState.js").createLocalState>} localState
  * @property {AbortSignal} stopSignal Aborted when the worker is asked to stop; ends a back-off early.
  * @property {() => boolean|Promise<boolean>} shouldStop
  * @property {() => boolean} isFenced
- * @property {boolean} [sameMachine]
  * @property {NodeJS.ProcessEnv} [env]
  * @property {(message: string, fields?: Record<string, any>) => void} [log]
  */
@@ -48,7 +47,7 @@ export function trackUsage(usage, fenced) {
  * @param {TaskBindings} bindings
  * @returns {import("./runTask.js").RunTaskDeps}
  */
-export function createRunTaskDeps({ config, pool, task, github, localState, stopSignal, shouldStop, isFenced, sameMachine = false, env = process.env, log }) {
+export function createRunTaskDeps({ config, pool, task, github, stopSignal, shouldStop, isFenced, env = process.env, log }) {
   const ticket = /** @type {string} */ (task.ticket);
   /** @param {Record<string, string|number|null>} fields */
   const fenced = (fields) => fencedUpdate(pool, { taskId: task.id, ticket, fields });
@@ -60,7 +59,6 @@ export function createRunTaskDeps({ config, pool, task, github, localState, stop
 
   return {
     maxAttempts: config.maxAttempts,
-    sameMachine,
     fencedUpdate: fenced,
     recordEvent: async (kind, detail = {}) => {
       await recordEvent(pool, { jobId: task.job_id, taskId: task.id, worker: config.workerId, ticket, kind, detail });
@@ -94,7 +92,7 @@ export function createRunTaskDeps({ config, pool, task, github, localState, stop
     sleep: (ms) => sleepUnlessAborted(ms, stopSignal),
     shouldStop,
     isFenced,
-    saveProgress: (progress) => (progress ? localState.save({ taskId: task.id, ticket, ...progress }) : localState.clear()),
+    checkpoints: createTaskCheckpoints({ pool: /** @type {import("pg").Pool} */ (pool), taskId: task.id, ticket }),
     log
   };
 }

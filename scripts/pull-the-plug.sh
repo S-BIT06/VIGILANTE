@@ -96,6 +96,8 @@ echo "2. kill -9 the worker's process group ($WORKER_PID)"
 kill -9 -- "-$WORKER_PID"
 wait "$WORKER_PID" 2>/dev/null || true
 "${NODE[@]}" scripts/plug-tools.js summary --task "$TASK_ID"
+echo "   the Omega checkpoint the dead worker left in PostgreSQL:"
+"${NODE[@]}" scripts/plug-tools.js checkpoint --task "$TASK_ID"
 
 echo "3. start the worker again"
 if [ "$FAKE" = 1 ]; then
@@ -105,8 +107,12 @@ fi
 start_worker "$LOG"
 "${NODE[@]}" scripts/plug-tools.js wait-status --task "$TASK_ID" --status done --timeout 180
 
-echo "4. events of task $TASK_ID"
+echo "4. events of task $TASK_ID, and the Omega checkpoint the restarted worker resumed from"
 "${NODE[@]}" scripts/plug-tools.js events --task "$TASK_ID"
+echo "   the Omega run the restarted worker found at start-up (worker_start, omegaRuns):"
+grep -h -E '"omegaRuns":\[\{.*"msg":"worker_start"' "$LOG" | sed -E 's/.*("omegaRuns":\[[^]]*\]).*/   \1/' | cut -c1-300 || true
+grep -h -E 'workflow_resume|checkpoint_mismatch' "$LOG" | cut -c1-300 || true
+"${NODE[@]}" scripts/plug-tools.js checkpoint --task "$TASK_ID"
 "${NODE[@]}" scripts/plug-tools.js summary --task "$TASK_ID"
 
 echo "5. SIGTERM the worker: it stops claiming and exits 0"

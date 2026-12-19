@@ -21,17 +21,18 @@ import { createGithub } from "../shared/github.js";
 import { createLogger } from "../shared/logger.js";
 import { sleepUnlessAborted } from "../shared/time.js";
 import { startHeartbeat } from "./heartbeat.js";
-import { createLocalState } from "./localState.js";
-import { runTask } from "./runTask.js";
+import { listOpenRuns } from "./checkpoints.js";
 import { createRunTaskDeps } from "./runTaskDeps.js";
+import { runTask } from "./taskWorkflow.js";
 import { checkTirionStatus } from "./tirion.js";
 import { pruneStaleWorktrees } from "./worktree.js";
 
 /**
  * The worker process (docs/ARCHITECTURE.md sections 5 and 6): claim a task, keep its lease alive,
  * run it, repeat. It runs as an Omega agent process on the harness, so Omega records it in the
- * process table. The tasks row in PostgreSQL is the source of truth; the worker's own state
- * (localState.js) only says what this machine was doing before a restart.
+ * process table. The tasks row in PostgreSQL is the source of truth. Each task runs as an Omega
+ * workflow (taskWorkflow.js) whose checkpoints are in PostgreSQL, so a worker that claims a task
+ * resumes its run from the last checkpoint, whichever machine saved it.
  */
 
 /** After SIGTERM the current step may take this long to finish; then the worker exits and the lease expires. */
@@ -151,33 +152,34 @@ export function startLogHeartbeat({ log, intervalMs, activity }) {
 
 /**
  * Start-up work: remove worktrees an earlier process left behind, register the worker with what
- * `tirion vortex status` says, and record `worker_start`. A missing or unready Tirion is logged,
- * never a crash: the row says so and the Pre-scan reports it.
- * @param {{ config: import("../shared/config.js").Config, pool: import("../shared/db.js").Queryable, log: Log, localState: ReturnType<typeof createLocalState>, prune?: typeof pruneStaleWorktrees, checkTirion?: typeof checkTirionStatus }} args
- * @returns {Promise<{ previous: import("./localState.js").LocalProgress|null }>} What this machine's saved state said before the restart.
+ * `tirion vortex status` says, and record `worker_start` with the Omega runs this worker may resume
+ * (run id, last completed nodes). A missing or unready Tirion is logged, never a crash: the row
+ * says so and the Pre-scan reports it.
+ * @param {{ config: import("../shared/config.js").Config, pool: import("../shared/db.js").Queryable, log: Log, prune?: typeof pruneStaleWorktrees, checkTirion?: typeof checkTirionStatus, openRuns?: (jobId: string) => Promise<import("./checkpoints.js").RunSummary[]> }} args
+ * @returns {Promise<{ resumable: import("./checkpoints.js").RunSummary[] }>} The saved Omega runs of tasks that are still running.
  */
-export async function startWorker({ config, pool, log, localState, prune = pruneStaleWorktrees, checkTirion = checkTirionStatus }) {
+export async function startWorker({ config, pool, log, prune = pruneStaleWorktrees, checkTirion = checkTirionStatus, openRuns = (jobId) => listOpenRuns(/** @type {any} */ (pool), jobId) }) {
   const pruned = await prune(config.targetRepoDir);
   const status = await checkTirion();
   if (status.detail) log.warn("tirion is not fully ready", { tirionOk: status.tirionOk, vortexOk: status.vortexOk, reason: status.detail });
   await upsertWorker(pool, { id: config.workerId, host: os.hostname(), tirionOk: status.tirionOk, vortexOk: status.vortexOk });
-  const previous = await localState.load();
+  const resumable = await openRuns(/** @type {string} */ (config.jobId));
   await recordEvent(pool, {
     jobId: /** @type {string} */ (config.jobId),
     worker: config.workerId,
     kind: "worker_start",
-    detail: { host: os.hostname(), pid: process.pid, pruned, tirion_ok: status.tirionOk, vortex_ok: status.vortexOk, previous }
+    detail: { host: os.hostname(), pid: process.pid, pruned, tirion_ok: status.tirionOk, vortex_ok: status.vortexOk, omega_runs: resumable }
   });
-  log.info("worker_start", { jobId: config.jobId, pruned, tirionOk: status.tirionOk, vortexOk: status.vortexOk, previous });
-  return { previous };
+  log.info("worker_start", { jobId: config.jobId, pruned, tirionOk: status.tirionOk, vortexOk: status.vortexOk, omegaRuns: resumable });
+  return { resumable };
 }
 
 /**
  * Claims a task's lease heartbeat and runs the task state machine under it.
- * @param {{ config: import("../shared/config.js").Config, pool: import("../shared/db.js").Queryable, logger: import("../shared/logger.js").LoggerInstance, github: Parameters<typeof createRunTaskDeps>[0]["github"], localState: ReturnType<typeof createLocalState>, previous: import("./localState.js").LocalProgress|null, stopSignal: AbortSignal }} args
+ * @param {{ config: import("../shared/config.js").Config, pool: import("../shared/db.js").Queryable, logger: import("../shared/logger.js").LoggerInstance, github: Parameters<typeof createRunTaskDeps>[0]["github"], stopSignal: AbortSignal }} args
  * @returns {LoopDeps["processTask"]}
  */
-function taskProcessor({ config, pool, logger, github, localState, previous, stopSignal }) {
+function taskProcessor({ config, pool, logger, github, stopSignal }) {
   return async (task, { shouldStop }) => {
     const taskLog = logger.child({ task: task.id, ticket: task.ticket });
     const beat = startHeartbeat({
@@ -194,11 +196,9 @@ function taskProcessor({ config, pool, logger, github, localState, previous, sto
         pool,
         task,
         github,
-        localState,
         stopSignal,
         shouldStop,
         isFenced: beat.isFenced,
-        sameMachine: previous?.taskId === task.id,
         log: (message, fields) => taskLog.info(message, fields)
       });
       return await runTask(task, deps);
@@ -215,8 +215,7 @@ function taskProcessor({ config, pool, logger, github, localState, previous, sto
  */
 export async function runWorker({ config, pool, logger, stopSignal }) {
   const jobId = /** @type {string} */ (config.jobId);
-  const localState = createLocalState(path.resolve(config.harnessDir));
-  const { previous } = await startWorker({ config, pool, log: logger, localState });
+  await startWorker({ config, pool, log: logger });
   const github = createGithub({ token: config.github.token, owner: config.github.owner, minPrIntervalMs: config.prIntervalMs });
   const activity = { taskId: null };
   const stopLogging = startLogHeartbeat({ log: logger, intervalMs: LOG_HEARTBEAT_MS, activity });
@@ -233,7 +232,7 @@ export async function runWorker({ config, pool, logger, stopSignal }) {
       markCrashLoop: (task) => markCrashLoop(pool, task),
       recordEvent: (kind, detail, task) =>
         recordEvent(pool, { jobId, taskId: task?.id ?? null, ticket: task?.ticket ?? null, worker: config.workerId, kind, detail }),
-      processTask: taskProcessor({ config, pool, logger, github, localState, previous, stopSignal }),
+      processTask: taskProcessor({ config, pool, logger, github, stopSignal }),
       sleep: (ms) => sleepUnlessAborted(ms, stopSignal)
     });
   } finally {

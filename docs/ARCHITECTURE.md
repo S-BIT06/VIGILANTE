@@ -50,7 +50,7 @@ Workers run Linux only, because Omega can't run commands on plain Windows. The b
 | Verifier | Worker | Per task | Runs the tests, waits for the analysis of the pushed commit, checks the gate and that each issue is gone, opens the PR | No |
 | Reporter | Control | End of night | Builds the morning report from the task list | One small call |
 
-The source of truth is the `tasks` row in PostgreSQL. Omega's local saved state is used only to resume on the same machine (cookbook recipes 39, 41 and 52). **Never trust Tirion's own "done".** The Verifier always checks independently.
+The source of truth is the `tasks` row in PostgreSQL. Each task's pipeline (fix → verify → open_pr, with a repair edge) is an Omega workflow whose checkpoints are saved in PostgreSQL (`omega_workflow_runs`, run id `task-<id>`), so any worker on any machine resumes the same run from its last checkpoint (cookbook recipe 39). If a checkpoint and the `tasks` row disagree, the row wins and a `checkpoint_mismatch` event is logged. **Never trust Tirion's own "done".** The Verifier always checks independently.
 
 ### Safe issues
 An issue is safe only if **all** of these hold:
@@ -195,7 +195,7 @@ setsid timeout --kill-after=30s 600 \
 ```
 - In Node: spawn with `detached: true` and kill with `process.kill(-pid)`. Read the exit code **and** the JSONL `run_outcome` event. Recorded examples are in `test/fixtures/tirion-*.jsonl` and `*.stderr`, and the help text is in `docs/tirion-help/`.
 - **Diff guard:** exactly the task's file changed, at most 30 changed lines, and not empty. A reply starting with `SKIP:` → `skipped`.
-- `tirion-settings.toml`: allow editing and running tests; deny git push, deleting files and the web. The Executor commits and pushes, not Tirion.
+- `config/tirion-worker-settings.toml` (installed in each worktree as `tirion-settings.toml`; not at the repo root, where it would also restrict the Tirion session that builds this project): allow editing and running tests; deny git push, deleting files and the web. The Executor commits and pushes, not Tirion.
 - Run `tirion vortex setup` once per worker. Without it, headless runs silently skip Vortex.
 
 ### Fix prompt (`prompts/fix-issue.txt`)
@@ -264,7 +264,7 @@ JavaScript ESM with JSDoc and `// @ts-check` on Node 22.18+ · Omega 1.4.2 · Ti
 ```
 src/{agents,control,worker,client,sandbox,shared}/  test/  db/migrations/  prompts/
 config/rules.json  scripts/  deploy/{systemd,target-ci}/  runs/  docs/
-tirion-settings.toml  docker-compose.yml  sonar-project.properties  .github/workflows/
+config/tirion-worker-settings.toml  docker-compose.yml  sonar-project.properties  .github/workflows/
 ```
 
 ## 21. Known limits (stated in the README)

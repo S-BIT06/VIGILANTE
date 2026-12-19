@@ -1,4 +1,5 @@
 // @ts-check
+import { InMemoryOmegaDurableTaskJournalStore } from "@future-agi/omega-core";
 
 /**
  * Test support, not a test: an in-memory stand-in for one tasks row, with the same fencing rule as
@@ -28,7 +29,7 @@ export const ISSUES = [
 
 /**
  * @param {Partial<FakeRow>} [overrides]
- * @returns {{ row: FakeRow, claim: (ticket: string) => FakeRow, write: (ticket: string, fields: Record<string, any>) => boolean, writes: Array<{ ticket: string, fields: Record<string, any> }> }}
+ * @returns {{ row: FakeRow, claim: (ticket: string) => FakeRow, write: (ticket: string, fields: Record<string, any>) => boolean, writes: Array<{ ticket: string, fields: Record<string, any> }>, book: { record: any, saves: number, journal: InMemoryOmegaDurableTaskJournalStore } }}
  */
 export function createStore(overrides = {}) {
   /** @type {FakeRow} */
@@ -38,9 +39,12 @@ export function createStore(overrides = {}) {
   };
   /** @type {Array<{ ticket: string, fields: Record<string, any> }>} */
   const writes = [];
+  /** The Omega run of the task and its tool journal: shared by every worker, as the PostgreSQL tables are. */
+  const book = { record: undefined, saves: 0, journal: new InMemoryOmegaDurableTaskJournalStore() };
   return {
     row,
     writes,
+    book,
     /** A claim takes the newest ticket, as claimTask does. @param {string} ticket */
     claim(ticket) {
       row.ticket = ticket;
@@ -55,6 +59,28 @@ export function createStore(overrides = {}) {
       writes.push({ ticket, fields });
       return true;
     }
+  };
+}
+
+/**
+ * In-memory TaskCheckpoints with the same fencing rule as the real ones: a save counts only while
+ * the writer holds the row's newest ticket.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {string} ticket
+ * @returns {import("../../src/worker/checkpoints.js").TaskCheckpoints}
+ */
+export function createFakeCheckpoints(store, ticket) {
+  const runId = `task-${store.row.id}`;
+  return {
+    runId,
+    load: async () => store.book.record,
+    save: async (run) => {
+      if (store.row.ticket !== ticket) return false;
+      store.book.saves += 1;
+      store.book.record = { ...run, id: runId, status: run.run.status, createdAt: "", updatedAt: "", startedAt: run.run.startedAt, endedAt: run.run.endedAt, workflowId: run.workflow.id, traceId: run.run.traceId, streamEvents: [] };
+      return true;
+    },
+    journal: { store: store.book.journal, runId }
   };
 }
 
@@ -135,9 +161,7 @@ export function createDeps(store, ticket, outside, overrides = {}) {
     },
     shouldStop: () => false,
     isFenced: () => false,
-    saveProgress: async (progress) => {
-      calls.push(["saveProgress", progress]);
-    },
+    checkpoints: createFakeCheckpoints(store, ticket),
     ...overrides
   };
   return { deps, calls, events, sleeps };

@@ -3,9 +3,10 @@ import { NETWORK_ERROR } from "./executor.js";
 import { branchName } from "./worktree.js";
 
 /**
- * The per-task state machine of a worker (docs/ARCHITECTURE.md sections 5 and 6). It starts from
- * the step the tasks row is at, so a claim after a crash or a takeover continues where the last
- * worker stopped:
+ * The stages of the per-task pipeline (docs/ARCHITECTURE.md sections 5 and 6). taskWorkflow.js runs
+ * them as the nodes of an Omega workflow, with checkpoints in PostgreSQL; this file holds what each
+ * node does and the rules every node follows. A node starts from the step the tasks row is at, so a
+ * claim after a crash or a takeover continues where the last worker stopped:
  *
  *   step null / "fixing"       Executor, from task.commit when set, else from origin/main
  *   step "pushed" / "verifying" push task.commit to our own branch if the branch is not ours, then Verifier
@@ -17,7 +18,7 @@ import { branchName } from "./worktree.js";
  *   refuses the change. A takeover, a crash, a quota pause or a retryable error never uses one.
  * - A retryable result waits 30 s, 60 s, ... at most 15 minutes, records a "pause" event, and tries the same step again.
  *
- * Every outside call is a dependency, so tests run without git, Tirion, SonarQube, GitHub or a database.
+ * Every outside call is a dependency, so tests run without git, Tirion, SonarQube or GitHub.
  */
 
 /**
@@ -31,7 +32,6 @@ import { branchName } from "./worktree.js";
 /**
  * @typedef {Object} RunTaskDeps Everything runTask uses, already bound to the claimed task and its ticket.
  * @property {number} maxAttempts
- * @property {boolean} [sameMachine] The saved state of this machine says it was working on this task before.
  * @property {(fields: Record<string, string|number|null>) => Promise<boolean>} fencedUpdate False when the ticket is stale.
  * @property {(kind: string, detail?: Record<string, any>) => Promise<void>} recordEvent
  * @property {() => Promise<TaskIssueRow[]>} loadIssues
@@ -43,7 +43,7 @@ import { branchName } from "./worktree.js";
  * @property {(ms: number) => Promise<void>} sleep
  * @property {() => boolean|Promise<boolean>} shouldStop The worker was asked to stop, or the job ended: finish the current step, then return.
  * @property {() => boolean} isFenced The heartbeat found that the ticket is stale.
- * @property {(progress: { step: string|null, branch: string|null, commit: string|null }|null) => Promise<void>} saveProgress Local saved state; null clears it.
+ * @property {import("./checkpoints.js").TaskCheckpoints} checkpoints Omega checkpoints and tool journal of this task's run.
  * @property {(message: string, fields?: Record<string, any>) => void} [log]
  */
 
@@ -109,34 +109,12 @@ async function issuesOf(ctx) {
 }
 
 /**
- * Writes the local saved state. It is a convenience, so a failure is logged and the task goes on.
- * @param {RunTaskDeps} deps
- * @param {{ step: string|null, branch: string|null, commit: string|null }|null} progress
- * @returns {Promise<void>}
- */
-async function saveLocal(deps, progress) {
-  try {
-    await deps.saveProgress(progress);
-  } catch (error) {
-    deps.log?.("local state not saved", { error: messageOf(error) });
-  }
-}
-
-/**
- * @param {Context} ctx
- * @returns {Promise<void>}
- */
-function remember({ deps, state }) {
-  return saveLocal(deps, { step: state.step, branch: state.branch, commit: state.commit });
-}
-
-/**
  * The ticket is stale: record it and drop the task. Nothing is written to the task row.
  * @param {Context} ctx
  * @param {string} where
  * @returns {Promise<RunTaskResult>}
  */
-async function abandon({ deps, state }, where) {
+export async function abandon({ deps, state }, where) {
   await deps.recordEvent("fenced", { where, step: state.step });
   deps.log?.("fenced: task abandoned", { where, step: state.step });
   return { outcome: "fenced" };
@@ -148,12 +126,11 @@ async function abandon({ deps, state }, where) {
  * @param {{ status: "skipped"|"needs_human", reason: string, error?: string|null, attempts?: number }} end
  * @returns {Promise<RunTaskResult>}
  */
-async function finish(ctx, { status, reason, error = null, attempts }) {
+export async function finish(ctx, { status, reason, error = null, attempts }) {
   const { deps } = ctx;
   const fields = { status, reason, error, ...(attempts === undefined ? {} : { attempts }) };
   if (!(await deps.fencedUpdate(fields))) return abandon(ctx, "finish");
   await deps.recordEvent(status, { reason, error });
-  await saveLocal(deps, null);
   return { outcome: status, reason };
 }
 
@@ -195,7 +172,6 @@ async function judgedFailure(ctx, reason, error) {
   state.lastError = error;
   state.step = "fixing";
   state.pauses = 0;
-  await remember(ctx);
   return null;
 }
 
@@ -210,8 +186,7 @@ async function afterExecute(ctx, result) {
     case "pushed":
       Object.assign(state, { step: "pushed", commit: result.commit, branch: result.branch, worktreeDir: result.dir, pauses: 0 });
       await ctx.deps.recordEvent("push", { branch: result.branch, commit: result.commit });
-      await remember(ctx);
-      return null;
+          return null;
     case "skipped":
       return finish(ctx, { status: "skipped", reason: result.reason });
     case "retryable":
@@ -259,7 +234,6 @@ async function commitLost(ctx) {
   if (!(await deps.fencedUpdate({ step: "fixing", commit: null, branch: null }))) return abandon(ctx, "commit_lost");
   await deps.recordEvent("commit_lost", { commit: state.commit, branch: state.branch });
   Object.assign(state, { step: "fixing", commit: null, branch: null, worktreeDir: null });
-  await remember(ctx);
   return null;
 }
 
@@ -297,7 +271,6 @@ async function beforeVerify(ctx) {
     if (!(await deps.fencedUpdate({ step: "verifying" }))) return abandon(ctx, "verifying");
     state.step = "verifying";
   }
-  await remember(ctx);
   return null;
 }
 
@@ -336,7 +309,6 @@ async function afterPass(ctx) {
   state.step = "pr_open";
   state.pauses = 0;
   await deps.recordEvent("gate_pass", { commit: state.commit, branch: state.branch });
-  await remember(ctx);
   return null;
 }
 
@@ -354,7 +326,6 @@ async function prStage(ctx) {
   });
   if (result.result === "fenced") return abandon(ctx, "pr");
   await deps.recordEvent("pr", { result: result.result, number: result.pr.number, url: result.pr.url, closed: result.closed });
-  await saveLocal(deps, null);
   return { outcome: "done", prUrl: result.pr.url };
 }
 
@@ -388,15 +359,12 @@ async function runStage(ctx) {
 }
 
 /**
- * Runs a claimed task until it reaches an end: done, skipped, needs_human, fenced, or a stop request
- * between two steps.
  * @param {Pick<TaskRow, "id"|"ticket"|"file"|"step"|"commit"|"branch"|"attempts"|"error">} task The row returned by claimTask.
  * @param {RunTaskDeps} deps
- * @returns {Promise<RunTaskResult>}
+ * @returns {Context} What the run knows, read from the tasks row.
  */
-export async function runTask(task, deps) {
-  /** @type {Context} */
-  const ctx = {
+export function createContext(task, deps) {
+  return {
     task,
     deps,
     issues: null,
@@ -410,13 +378,45 @@ export async function runTask(task, deps) {
       pauses: 0
     }
   };
-  if (task.step !== null) {
-    await deps.recordEvent("takeover", { fromStep: task.step, previousBranch: task.branch, sameMachine: deps.sameMachine ?? false });
+}
+
+/**
+ * @typedef {Object} NodeResult What a workflow node hands on.
+ * @property {RunTaskResult} [result] The task ended: the run is over.
+ * @property {"fix"|"verify"|"pr"} [next] The stage the task is at now.
+ * @property {boolean} [stopped] The worker was asked to stop after this node; the task goes on at `next` on a later claim.
+ */
+
+/** A node stopped on a stop request while still at its own stage: a later claim runs the node again. */
+export class StopRequested extends Error {
+  constructor() {
+    super("the worker was asked to stop");
+    this.name = "StopRequested";
   }
+}
+
+/**
+ * One node of the workflow. It runs the stage the task is at, and again while that stage is still
+ * the right one (a pause, a repair by the Executor), until the task ends or moves on to another
+ * stage. Between two runs it looks at the heartbeat and at stop requests, as the claim loop does.
+ * A node whose stage is not the task's stage runs nothing and hands the task on.
+ * @param {Context} ctx
+ * @param {"fix"|"verify"|"pr"} stage The stage this node stands for.
+ * @returns {Promise<NodeResult>}
+ * @throws {StopRequested} A stop was requested while the task is still at this node's stage.
+ */
+export async function runNode(ctx, stage) {
+  const { deps, state } = ctx;
   for (;;) {
-    if (deps.isFenced()) return abandon(ctx, "heartbeat");
+    if (stageFor(state) !== stage) return { next: stageFor(state) };
+    if (deps.isFenced()) return { result: await abandon(ctx, "heartbeat") };
     const result = await runStage(ctx);
-    if (result) return result;
-    if (await deps.shouldStop()) return { outcome: "stopped" };
+    if (result) return { result };
+    const next = stageFor(state);
+    if (await deps.shouldStop()) {
+      if (next === stage) throw new StopRequested();
+      return { next, stopped: true };
+    }
+    if (next !== stage) return { next };
   }
 }

@@ -2,13 +2,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../src/shared/config.js";
 import { installStopHandler, jobStopReason, main, runWorkerLoop, startLogHeartbeat, startWorker } from "../src/worker/main.js";
-import { createLocalState } from "../src/worker/localState.js";
 import { checkTirionStatus } from "../src/worker/tirion.js";
 import { sleepUnlessAborted, waitFor } from "../src/shared/time.js";
 
@@ -189,7 +185,6 @@ describe("worker/main: start-up", () => {
    * @param {Partial<Parameters<typeof startWorker>[0]>} [overrides]
    */
   async function start(overrides = {}) {
-    const dir = await mkdtemp(path.join(tmpdir(), "worker-start-"));
     /** @type {Array<{ text: string, values: any[] }>} */
     const queries = [];
     const pool = {
@@ -199,14 +194,13 @@ describe("worker/main: start-up", () => {
       }
     };
     const { log, lines } = fakeLog();
-    const localState = createLocalState(dir);
     /** @type {string[]} */
     const pruned = [];
     const result = await startWorker({
       config: CONFIG,
       pool,
       log,
-      localState,
+      openRuns: async () => [],
       prune: async (repoDir) => {
         pruned.push(repoDir);
         return ["task-1-t1"];
@@ -214,8 +208,7 @@ describe("worker/main: start-up", () => {
       checkTirion: async () => ({ tirionOk: true, vortexOk: true, detail: "" }),
       ...overrides
     });
-    await rm(dir, { recursive: true, force: true });
-    return { result, queries, lines, pruned, localState };
+    return { result, queries, lines, pruned };
   }
 
   it("prunes stale worktrees, registers the worker with tirion_ok and vortex_ok, and records worker_start", async () => {
@@ -240,19 +233,12 @@ describe("worker/main: start-up", () => {
     assert.equal(warning?.[2].reason, "could not run tirion: ENOENT");
   });
 
-  it("reports what the local saved state said before the restart", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "worker-start-"));
-    const localState = createLocalState(dir);
-    await localState.save({ taskId: "7", ticket: "70", step: "pushed", branch: "b", commit: "c" });
-    const { log } = fakeLog();
-    const pool = { query: async () => ({ rows: [], rowCount: 1 }) };
-    const { previous } = await startWorker({
-      config: CONFIG, pool, log, localState,
-      prune: async () => [],
-      checkTirion: async () => ({ tirionOk: true, vortexOk: true, detail: "" })
-    });
-    assert.equal(previous?.taskId, "7");
-    await rm(dir, { recursive: true, force: true });
+  it("logs the Omega runs it may resume: run id and completed nodes", async () => {
+    const run = { runId: "task-7", status: "waiting", phase: "after_superstep", superstep: 2, completed: ["start", "route", "fix"], next: ["verify"] };
+    const { queries, lines } = await start({ openRuns: async () => [run] });
+    const event = queries.find((q) => /INSERT INTO events/.test(q.text));
+    assert.deepEqual(JSON.parse(event?.values[5]).omega_runs, [run]);
+    assert.deepEqual(lines.find(([, msg]) => msg === "worker_start")?.[2].omegaRuns, [run]);
   });
 });
 

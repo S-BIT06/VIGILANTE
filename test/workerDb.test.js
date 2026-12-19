@@ -1,17 +1,14 @@
 // @ts-check
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { loadConfig, loadDatabaseUrl } from "../src/shared/config.js";
 import {
   claimTask, createPool, fencedUpdate, getTask, heartbeat, insertTasks, jobSpend, listEvents, listTaskIssues, markCrashLoop, recordEvent, setJobStatus, upsertWorker
 } from "../src/shared/db.js";
 import { migrate } from "../src/shared/migrate.js";
-import { createLocalState } from "../src/worker/localState.js";
 import { runWorkerLoop } from "../src/worker/main.js";
-import { runTask } from "../src/worker/runTask.js";
+import { createTaskCheckpoints } from "../src/worker/checkpoints.js";
+import { runTask } from "../src/worker/taskWorkflow.js";
 import { createRunTaskDeps, trackUsage } from "../src/worker/runTaskDeps.js";
 import { createOutside } from "./support/fakeTaskStore.js";
 
@@ -35,8 +32,6 @@ describe("worker against PostgreSQL", { skip }, () => {
   const jobIds = [];
   /** @type {string[]} */
   const workerIds = [];
-  /** @type {string[]} */
-  const tempDirs = [];
 
   before(async () => {
     pool = createPool(/** @type {string} */ (databaseUrl));
@@ -47,11 +42,12 @@ describe("worker against PostgreSQL", { skip }, () => {
     if (jobIds.length > 0) {
       await pool.query("DELETE FROM events WHERE job_id = ANY($1::bigint[])", [jobIds]);
       await pool.query("DELETE FROM task_issues WHERE job_id = ANY($1::bigint[])", [jobIds]);
+      await pool.query("DELETE FROM omega_workflow_runs WHERE id IN (SELECT 'task-' || id FROM tasks WHERE job_id = ANY($1::bigint[]))", [jobIds]);
+      await pool.query("DELETE FROM omega_tool_journal WHERE task_id IN (SELECT 'task-' || id FROM tasks WHERE job_id = ANY($1::bigint[]))", [jobIds]);
       await pool.query("DELETE FROM tasks WHERE job_id = ANY($1::bigint[])", [jobIds]);
       await pool.query("DELETE FROM jobs WHERE id = ANY($1::bigint[])", [jobIds]);
     }
     await pool.query("DELETE FROM workers WHERE id = ANY($1::text[])", [workerIds]);
-    for (const dir of tempDirs) await rm(dir, { recursive: true, force: true });
     await pool.end();
   });
 
@@ -179,7 +175,7 @@ describe("worker against PostgreSQL", { skip }, () => {
         sleep: async () => {},
         shouldStop: () => false,
         isFenced: () => false,
-        saveProgress: async () => {},
+        checkpoints: createTaskCheckpoints({ pool, taskId: task.id, ticket }),
         ...overrides
       };
     }
@@ -301,19 +297,16 @@ describe("worker against PostgreSQL", { skip }, () => {
       const config = configFor(workerId, jobId);
       await pool.query("UPDATE tasks SET file = 'docs/readme.md' WHERE id = $1", [taskIds[0]]); // a file with no tests: the Executor skips it
       const task = /** @type {import("../src/shared/db.js").TaskRow} */ (await claimTask(pool, { jobId, workerId, leaseSeconds: LEASE }));
-      const dir = await mkdtemp(path.join(tmpdir(), "run-task-deps-"));
-      tempDirs.push(dir);
-      const localState = createLocalState(dir);
       const stop = new AbortController();
       /** @type {string[]} */
       const logged = [];
       const deps = createRunTaskDeps({
-        config, pool, task, localState, stopSignal: stop.signal, shouldStop: () => false, isFenced: () => false, sameMachine: true,
+        config, pool, task, stopSignal: stop.signal, shouldStop: () => false, isFenced: () => false,
         github: /** @type {any} */ ({}), log: (message) => logged.push(message)
       });
 
       assert.equal(deps.maxAttempts, 2);
-      assert.equal(deps.sameMachine, true);
+      assert.equal(deps.checkpoints.runId, `task-${task.id}`);
       assert.equal(await deps.fencedUpdate({ step: "fixing" }), true);
       assert.equal((await getTask(pool, taskIds[0]))?.step, "fixing");
       await deps.recordEvent("push", { branch: "b" });
@@ -321,11 +314,6 @@ describe("worker against PostgreSQL", { skip }, () => {
       assert.deepEqual([event.kind, event.worker, event.ticket, event.detail], ["push", workerId, task.ticket, { branch: "b" }]);
       assert.deepEqual(logged, ["event push"], "every event is also a log line");
       assert.equal((await deps.loadIssues()).length, 1);
-
-      await deps.saveProgress({ step: "pushed", branch: "b", commit: "c" });
-      assert.equal((await localState.load())?.ticket, task.ticket);
-      await deps.saveProgress(null);
-      assert.equal(await localState.load(), null);
 
       const skipped = await deps.execute({ issues: await deps.loadIssues(), attempt: 1, commit: null });
       assert.deepEqual(skipped, { result: "skipped", reason: "no_tests" }, "a file outside lib/ has no tests");

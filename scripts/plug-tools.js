@@ -2,6 +2,7 @@
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { loadDatabaseUrl } from "../src/shared/config.js";
+import { loadRunSummary } from "../src/worker/checkpoints.js";
 import { createPool, getTask, listEvents } from "../src/shared/db.js";
 import { waitFor } from "../src/shared/time.js";
 
@@ -11,7 +12,17 @@ import { waitFor } from "../src/shared/time.js";
  *   wait-status --task <id> --status <status> wait until the task row has that status
  *   events      --task <id>                   print the task's events, one line each
  *   summary     --task <id>                   print the task row's main columns
+ *   checkpoint  --task <id>                   print the task's saved Omega run: run id, last completed nodes, next nodes
  */
+
+/**
+ * @param {Awaited<ReturnType<typeof loadRunSummary>>} summary
+ * @returns {string} One line.
+ */
+export function formatCheckpoint(summary) {
+  if (!summary) return "omega checkpoint: none saved";
+  return `omega checkpoint: run ${summary.runId} status=${summary.status} phase=${summary.phase} superstep=${summary.superstep} completed=[${summary.completed.join(", ")}] next=[${summary.next.join(", ")}]`;
+}
 
 /**
  * @param {Awaited<ReturnType<typeof listEvents>>} events
@@ -40,8 +51,8 @@ export async function main(argv, out = process.stdout) {
   });
   const [command] = positionals;
   const taskId = values.task;
-  if (!taskId || !["wait-step", "wait-status", "events", "summary"].includes(command ?? "")) {
-    out.write("usage: plug-tools.js wait-step|wait-status|events|summary --task <id> [--step <step>|--status <status>] [--timeout <seconds>]\n");
+  if (!taskId || !["wait-step", "wait-status", "events", "summary", "checkpoint"].includes(command ?? "")) {
+    out.write("usage: plug-tools.js wait-step|wait-status|events|summary|checkpoint --task <id> [--step <step>|--status <status>] [--timeout <seconds>]\n");
     return 2;
   }
   const pool = createPool(loadDatabaseUrl());
@@ -51,6 +62,8 @@ export async function main(argv, out = process.stdout) {
       await waitFor(async () => (await getTask(pool, taskId))?.step === values.step, { timeoutMs, what: `task ${taskId} at step ${values.step}` });
     } else if (command === "wait-status") {
       await waitFor(async () => (await getTask(pool, taskId))?.status === values.status, { timeoutMs, what: `task ${taskId} with status ${values.status}` });
+    } else if (command === "checkpoint") {
+      out.write(`${formatCheckpoint(await loadRunSummary(pool, taskId))}\n`);
     } else if (command === "events") {
       out.write(`${formatEvents(await listEvents(pool, taskId))}\n`);
     } else {

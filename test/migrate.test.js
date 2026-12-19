@@ -83,10 +83,10 @@ describe("shared/migrate", { skip }, () => {
 
   it("applies the real migrations once and creates the task list schema", async () => {
     const { pool, schema } = await createIsolatedPool();
-    assert.deepEqual(await migrate(pool), ["001_init.sql"]);
-    assert.deepEqual(await listTables(schema), ["events", "jobs", "schema_migrations", "task_issues", "tasks", "workers"]);
-    const { rows } = await pool.query("SELECT version FROM schema_migrations");
-    assert.deepEqual(rows, [{ version: "001_init.sql" }]);
+    assert.deepEqual(await migrate(pool), ["001_init.sql", "002_omega_workflow.sql"]);
+    assert.deepEqual(await listTables(schema), ["events", "jobs", "omega_tool_journal", "omega_workflow_runs", "schema_migrations", "task_issues", "tasks", "workers"]);
+    const { rows } = await pool.query("SELECT version FROM schema_migrations ORDER BY version");
+    assert.deepEqual(rows, [{ version: "001_init.sql" }, { version: "002_omega_workflow.sql" }]);
     assert.deepEqual(await migrate(pool), []);
   });
 
@@ -143,9 +143,9 @@ describe("shared/migrate", { skip }, () => {
   it("applies each file once when two runs start together", async () => {
     const { pool } = await createIsolatedPool();
     const results = await Promise.all([migrate(pool), migrate(pool)]);
-    assert.equal(results.flat().length, 1);
+    assert.equal(results.flat().length, 2, "each of the two shipped files is applied by exactly one of the runs");
     const { rows } = await pool.query("SELECT count(*)::int AS n FROM schema_migrations");
-    assert.equal(rows[0].n, 1);
+    assert.equal(rows[0].n, 2);
   });
 
   it("ships the db/migrations folder with an initial file", () => {
