@@ -246,17 +246,18 @@ export async function insertTasks(pool, jobId, tasksWithIssues) {
   if (tasksWithIssues.length === 0) {
     return { tasks: { inserted: 0, known: 0 }, issues: { inserted: 0, known: 0 } };
   }
-  const payload = tasksWithIssues.map((task) => ({
+  const payload = tasksWithIssues.map((task, position) => ({
+    position,
     file: task.file,
     issues: task.issues.map((issue) => toIssueRecord(task.file, issue)),
     deferred: (task.deferredIssues ?? []).map((issue) => toIssueRecord(task.file, issue))
   }));
   const { rows } = await pool.query(
     `WITH input AS (
-       SELECT * FROM jsonb_to_recordset($2::jsonb) AS x(file text, issues jsonb, deferred jsonb)
+       SELECT * FROM jsonb_to_recordset($2::jsonb) AS x(position int, file text, issues jsonb, deferred jsonb)
      ), new_tasks AS (
        INSERT INTO tasks (job_id, file)
-       SELECT DISTINCT $1::bigint, file FROM input
+       SELECT $1::bigint, file FROM input GROUP BY file ORDER BY min(position)
        ON CONFLICT (job_id, file) DO NOTHING
        RETURNING id, file
      ), all_tasks AS (

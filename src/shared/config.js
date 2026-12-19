@@ -16,6 +16,7 @@
  * @property {Readonly<{ token: string, targetRepo: string, botName: string, botEmail: string }>} github
  * @property {Readonly<{ budgetUsd: number }>} model
  * @property {string} runsDir
+ * @property {string} targetRepoDir Checkout of the target repo, used by the Planner to look for tests.
  */
 
 const VALID_ROLES = ["control", "worker"];
@@ -126,7 +127,8 @@ export function loadConfig(env = process.env, options = {}) {
     githubBotName: env.GITHUB_BOT_NAME || "sharik-layla-bot",
     githubBotEmail: env.GITHUB_BOT_EMAIL || "bot@sharik-layla.local",
     budgetUsd: env.BUDGET_USD || "10.00",
-    runsDir: env.RUNS_DIR || "runs"
+    runsDir: env.RUNS_DIR || "runs",
+    targetRepoDir: env.TARGET_REPO_DIR || ".worktrees/target"
   };
 
   /** @type {string[]} */
@@ -193,7 +195,8 @@ export function loadConfig(env = process.env, options = {}) {
     model: Object.freeze({
       budgetUsd: Number(raw.budgetUsd)
     }),
-    runsDir: /** @type {string} */ (raw.runsDir)
+    runsDir: /** @type {string} */ (raw.runsDir),
+    targetRepoDir: /** @type {string} */ (raw.targetRepoDir)
   });
 
   return config;
