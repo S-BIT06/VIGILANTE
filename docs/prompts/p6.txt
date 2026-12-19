@@ -1,0 +1,61 @@
+You are building SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design; follow it, ask before deviating)
+- package.json, src/, test/ (existing Omega scaffold: defineHarness, defineAgentProcess)
+
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Omega packages are ONLY @future-agi/omega-core, @future-agi/omega-sdk, @future-agi/omega-memory (pinned 1.4.2).
+  Never install anything from the @omega scope.
+- Tests use node:test and node:assert/strict, in test/, named <module>.test.js. Every new
+  module gets tests; aim for 85%+ line coverage on new code (the SonarQube gate checks it).
+- No new dependencies unless the prompt names them. Prefer Node built-ins (fetch, child_process, fs).
+- No secrets in code, tests, fixtures or logs. Read config only through src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests to make checks pass.
+- Small functions, early returns, no cleverness. The code will be judged as "would a real team run this".
+- When done: run `npm test` and `npm run coverage`, show the results, and list every file you changed.
+
+You are running headless: there is no human to answer questions. Do not ask; make the reasonable choice the design doc implies and note it in your final message. Do not run `npm install` (no network); every allowed dependency is already installed. Do not run git commit or push. Start by writing a short plan, then build it, then run the checks.
+
+Task: the worker process that ties it together and survives being killed (ARCHITECTURE.md §5, §6).
+Read ../omega-ref/examples/cookbook/ recipe 39 (crash-safe workflow) and 52 first, and use Omega's
+saved state the way they show — for resuming on the SAME machine only. The tasks row in PostgreSQL
+stays the source of truth.
+
+1. src/worker/heartbeat.js — startHeartbeat({ taskId, ticket }) every heartbeatMs using setInterval
+   (unref'd); on a false result (fenced) it calls onFenced() once and stops. stop() is idempotent.
+2. src/worker/runTask.js — the per-task state machine, resuming from task.step:
+   - step null / 'fixing'  -> Executor (from task.commit if set, else origin/main)
+   - 'pushed' / 'verifying' -> if the branch is not ours (takeover), push task.commit to our new
+     branch fix/task-<id>-t<ticket>; then Verifier
+   - 'pr_open' -> openOrReusePr (finds the existing PR by label), then done
+   Rules:
+   - Every write is a fencedUpdate; false -> recordEvent 'fenced', abandon, return.
+   - attempts increments ONLY when a fix is judged and fails (Verifier 'fail' or diff guard).
+     A takeover, crash, quota pause or retryable error never uses an attempt.
+   - attempt 1 fail -> repair on the same branch; attempt 2 fail -> needs_human with reason.
+   - 'skipped' -> status skipped with reason. Pass -> status done.
+   - retryable -> back off 30 s, 60 s, ... max 15 min (recordEvent 'pause' with reason), then retry
+     the same step. Quota pauses are reported, not hidden.
+3. src/worker/main.js — the worker as an Omega agent process (defineAgentProcess, clear duty text,
+   scopes) on the existing harness:
+   - startup: pruneStaleWorktrees, upsert workers row (tirion_ok / vortex_ok from `tirion vortex status`),
+     recordEvent 'worker_start'.
+   - loop: claimTask -> if claims > maxClaims: needs_human 'crash_loop' -> else heartbeat + runTask
+     -> repeat. No task: sleep 30 s. Job stopped/finished or budget reached: finish the current step
+     and exit 0.
+   - SIGTERM: stop claiming, finish the current step if under 60 s, else exit (the lease expires and
+     someone else takes over). Log 'worker_stop'.
+   - a heartbeat log line every 5 minutes even when idle (proof for the 6-hour log).
+4. scripts/pull-the-plug.sh — starts a worker, waits until a task reaches step 'pushed', kill -9's the
+   worker's process group, starts it again, then prints the events for that task. Expected: resume
+   from 'pushed' with no second Tirion run and no duplicate PR.
+5. Tests:
+   - runTask resumes correctly from each step (fake deps).
+   - fenced mid-task -> abandons without further writes.
+   - takeover: worker A claims, its lease expires (set alive_until in the past), worker B claims,
+     A's next write is fenced, B finishes; exactly one PR.
+   - crash_loop after 3 claims.
+   - "no repeated work": count Tirion calls and PR creations across a simulated kill + restart.
+
+Done when: all tests pass; scripts/pull-the-plug.sh against the Moment fork shows the resume with
+one Tirion run and one PR; two workers running together never touch the same task.

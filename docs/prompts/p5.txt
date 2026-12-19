@@ -1,0 +1,51 @@
+You are building SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design; follow it, ask before deviating)
+- package.json, src/, test/ (existing Omega scaffold: defineHarness, defineAgentProcess)
+
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Omega packages are ONLY @future-agi/omega-core, @future-agi/omega-sdk, @future-agi/omega-memory (pinned 1.4.2).
+  Never install anything from the @omega scope.
+- Tests use node:test and node:assert/strict, in test/, named <module>.test.js. Every new
+  module gets tests; aim for 85%+ line coverage on new code (the SonarQube gate checks it).
+- No new dependencies unless the prompt names them. Prefer Node built-ins (fetch, child_process, fs).
+- No secrets in code, tests, fixtures or logs. Read config only through src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests to make checks pass.
+- Small functions, early returns, no cleverness. The code will be judged as "would a real team run this".
+- When done: run `npm test` and `npm run coverage`, show the results, and list every file you changed.
+
+You are running headless: there is no human to answer questions. Do not ask; make the reasonable choice the design doc implies and note it in your final message. Do not run `npm install` (no network); every allowed dependency is already installed. Do not run git commit or push. Start by writing a short plan, then build it, then run the checks.
+
+Task: the Verifier (ARCHITECTURE.md §8, §10). It decides; Tirion's own "done" is never trusted.
+
+1. deploy/target-ci/sonar.yml + deploy/target-ci/README.md: the workflow to copy into the target
+   fork (.github/workflows/). On push to fix/** and on PRs: Node, install, run the tests, SonarQube
+   scan with sonar.branch.name set from the branch. Document the fork's sonar-project.properties
+   (reference branch for new code = main).
+2. src/worker/verifier.js — verify({ task, issues, branch, commit, worktreeDir, deps }):
+   a. Tests: run the task's test command in the worktree with an env STRIPPED of every secret
+      (only PATH, HOME, NODE_*, LANG, TZ). Timeout 10 min. Capture the first 15 lines of failures.
+   b. Wait for the analysis of exactly `commit`: poll projectAnalyses(branch) every 20 s until an
+      analysis has revision === commit; if ceActivity shows that task FAILED -> retryable error.
+      15-minute limit -> { result:'retryable', reason:'analysis_timeout' } (does not use an attempt).
+   c. Gate: qualityGateStatus(branch) must be OK, else reason 'gate_failed' with the failing conditions.
+   d. Issue gone: for each task_issues row, searchIssues(branch, component=file, rules=[rule]);
+      fail with 'issue_still_present' if an open issue with that rule is within ±3 lines.
+      Otherwise mark verified_fixed = true (fenced write).
+   e. No new issues in the file versus main (compare rule+message counts) -> else 'gate_failed'.
+   Returns { result:'pass' } | { result:'fail', reason, error } | { result:'retryable', reason }.
+3. src/shared/github.js — through the `gh` CLI with GH_TOKEN in env:
+   - findPrByLabel({ repo, label }) -> pr or null
+   - createDraftPr({ repo, base:'main', head, title, body, label }): ALWAYS pass --repo <targetRepo>
+     and --base main; refuse to run if targetRepo is not a fork owned by the bot/our account
+     (check `gh repo view --json isFork,parent,owner`). Creates the label if missing.
+   - markReady(pr). Rate limit: at most 1 PR per worker per minute.
+4. src/worker/openPr.js — openOrReusePr(task): findPrByLabel first (no duplicates after a takeover);
+   if two exist, keep the newest ticket's, close the other with a comment, recordEvent 'duplicate_pr'.
+   Body from the §10 template (prompts/pr-body.md), with SonarQube issue links.
+5. Repair hand-off: on 'fail' with attempt 1, the caller (Prompt 6) re-runs the Executor on the SAME
+   branch with previousError = the failure text (gate conditions or test output, 15 lines).
+
+Done when: unit tests (fake sonar, fake gh, fake test runner) cover pass, each fail reason, analysis
+timeout, wrong-revision-first-then-right, duplicate PR; and `npm run verify-one -- --task <id>` on the
+branch from Prompt 4 opens one draft PR on the FORK (never moment/moment) and marks it ready.

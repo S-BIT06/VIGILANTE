@@ -1,0 +1,52 @@
+You are building SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design; follow it, ask before deviating)
+- package.json, src/, test/ (existing Omega scaffold: defineHarness, defineAgentProcess)
+
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Omega packages are ONLY @future-agi/omega-core, @future-agi/omega-sdk, @future-agi/omega-memory (pinned 1.4.2).
+  Never install anything from the @omega scope.
+- Tests use node:test and node:assert/strict, in test/, named <module>.test.js. Every new
+  module gets tests; aim for 85%+ line coverage on new code (the SonarQube gate checks it).
+- No new dependencies unless the prompt names them. Prefer Node built-ins (fetch, child_process, fs).
+- No secrets in code, tests, fixtures or logs. Read config only through src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests to make checks pass.
+- Small functions, early returns, no cleverness. The code will be judged as "would a real team run this".
+- When done: run `npm test` and `npm run coverage`, show the results, and list every file you changed.
+
+You are running headless: there is no human to answer questions. Do not ask; make the reasonable choice the design doc implies and note it in your final message. Do not run `npm install` (no network); every allowed dependency is already installed. Do not run git commit or push. Start by writing a short plan, then build it, then run the checks.
+
+Task: the Planner agent and a SonarQube Cloud client (ARCHITECTURE.md §3 "Safe issues", §11).
+
+1. config/rules.json:
+   { "allow": [ ...decided in Prompt 0... ], "deny": ["S3776","S107","S138","S1192","S1172"],
+     "needsHuman": { "S7773": ["isNaN","isFinite"] } }
+   Rules are stored as bare keys; the client adds the "javascript:" prefix.
+2. src/shared/sonar.js — small fetch-based client (token as Bearer, never in the URL):
+   - searchIssues({ projectKey, branch?, rules?, components?, resolved:false }) with paging
+     (p/ps, ps=500) until all pages are read. Use the impact parameters
+     (impactSoftwareQualities, impactSeverities); do not use the deprecated types/severities.
+   - getRule(key) -> { name } (cache per run).
+   - projectAnalyses({ projectKey, branch }), qualityGateStatus({ projectKey, branch }),
+     ceActivity({ component }).
+   - Retries on 429/5xx with backoff (1s, 2s, 4s, max 5 tries); any other error throws with
+     status + endpoint (no token).
+   - Tests use a fake fetch with recorded responses in test/fixtures/sonar/*.json.
+3. src/control/safety.js — isSafe(issue, { rules, testsExist, excluded }) returns
+   { safe: true } or { safe: false, reason }. All of §3's four checks. MAINTAINABILITY-only impact,
+   LOW/MEDIUM severity. S7773 messages mentioning isNaN/isFinite -> reason 'unsafe_rule'.
+4. src/control/testMap.js — for the target repo (Moment):
+   src/locale/<x>.js -> { exists: test file src/test/locale/<x>.js, command: "node scripts/test.js --only=locale/<x>" }
+   any other src/lib/** file -> full "node scripts/test.js". Keep it a table-driven function so another
+   repo can be added. CHECK Moment's real scripts/ and test layout in the fork before trusting this.
+5. src/control/planner.js — plan({ db, sonar, job, rules, repoDir }):
+   - fetch open issues, filter with isSafe, group by file, sort by issue count desc then path,
+   - first 5 issues of a file -> the task; the rest -> task_issues with deferred = true,
+   - insertTasks; recordEvent 'plan' with counts { found, safe, tasks, deferred, unsafeByReason }.
+   - Pure logic (filter/group/rank) is separate from I/O so it is unit-tested without a database.
+6. Wire the planner as an Omega agent process (defineAgentProcess, duty text, scopes) the same way
+   the existing greeter is wired. Read ../omega-ref/examples/cookbook/ recipe 41 for the scheduled
+   (start + hourly) pattern and follow it.
+
+Done when: unit tests pass; running `npm run plan -- --job <id>` against the real Moment fork prints
+the counts and the tasks appear in PostgreSQL; running it twice adds nothing.

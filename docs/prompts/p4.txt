@@ -1,0 +1,61 @@
+You are building SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design; follow it, ask before deviating)
+- package.json, src/, test/ (existing Omega scaffold: defineHarness, defineAgentProcess)
+
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Omega packages are ONLY @future-agi/omega-core, @future-agi/omega-sdk, @future-agi/omega-memory (pinned 1.4.2).
+  Never install anything from the @omega scope.
+- Tests use node:test and node:assert/strict, in test/, named <module>.test.js. Every new
+  module gets tests; aim for 85%+ line coverage on new code (the SonarQube gate checks it).
+- No new dependencies unless the prompt names them. Prefer Node built-ins (fetch, child_process, fs).
+- No secrets in code, tests, fixtures or logs. Read config only through src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests to make checks pass.
+- Small functions, early returns, no cleverness. The code will be judged as "would a real team run this".
+- When done: run `npm test` and `npm run coverage`, show the results, and list every file you changed.
+
+You are running headless: there is no human to answer questions. Do not ask; make the reasonable choice the design doc implies and note it in your final message. Do not run `npm install` (no network); every allowed dependency is already installed. Do not run git commit or push. Start by writing a short plan, then build it, then run the checks.
+
+Task: the Executor (ARCHITECTURE.md §7). It edits code ONLY by calling Tirion. Read first:
+docs/tirion-help/*.txt, test/fixtures/tirion-sample.jsonl and tirion-quota.*, and
+../omega-ref/examples/cookbook/ recipe 52 (a coding agent as a worker).
+
+1. src/worker/worktree.js
+   - prepareWorktree({ repoDir, taskId, ticket, baseRef }) -> { dir, branch }:
+     branch fix/task-<id>-t<ticket>, worktree in .worktrees/task-<id>-t<ticket>, from baseRef
+     (origin/main, or the task's last pushed commit after a takeover). Always `git fetch` first.
+   - removeWorktree(dir); pruneStaleWorktrees(repoDir) removes every .worktrees/* not owned by a
+     live claim (called at worker startup, Prompt 6) and runs `git worktree prune`.
+2. src/worker/prompt.js — renderFixPrompt({ file, issues, testCommand, previousError? }) from
+   prompts/fix-issue.txt (create it from §7 exactly). previousError is cut to 15 lines and
+   passed through redact(). Writes to a mode-600 temp file; returns its path.
+3. src/worker/tirion.js — runTirion({ promptPath, cwd, timeoutSec, accessArgs, env }):
+   - spawn `tirion --prompt @<path> --format jsonl --prompt-permission-mode fail-on-ask <accessArgs>`
+     with detached: true; on timeout kill the whole group: process.kill(-pid, 'SIGTERM'), then
+     SIGKILL after 30 s.
+   - Parse stdout JSONL line by line (ignore bad lines, count them). Return
+     { exitCode, timedOut, finalText, tokens: {input, output}, costUsd, kind } where kind is
+     'ok' | 'skip' (final text starts with "SKIP:") | 'quota' | 'error'.
+   - 'quota' detection comes from the REAL fixture (RESOURCE_EXHAUSTED, 429, rate limit text in
+     stderr or JSONL error events) — write the matcher against the fixtures, not guesses.
+   - Never treat exit code 0 as success by itself.
+   - Tests use a fake `tirion` executable (test/fixtures/fake-tirion.js) put first on PATH, that
+     replays a chosen fixture, can sleep (for the timeout test) and can spawn a child (to prove the
+     group kill also kills the child).
+4. src/worker/diffGuard.js — checkDiff({ dir, file, maxLines }) -> { ok } or { ok:false, reason }:
+   exactly that one file changed (no new, deleted or renamed files), total changed lines <= maxLines,
+   not empty (empty -> reason 'empty_diff').
+5. src/worker/git.js — commit and push with the bot identity. Push authenticates through
+   GH_TOKEN with a credential helper (`git -c credential.helper=...`), NEVER a token in the URL.
+   Commit message: "fix(sonar): <rules> in <file> [task <id>, ticket <n>]".
+6. src/worker/executor.js — execute({ task, issues, ticket, attempt, previousError, deps }):
+   worktree -> prompt -> tirion -> diff guard -> commit -> fencedUpdate(step 'pushed', commit, branch)
+   -> push. Returns one of: { result:'pushed', commit } | { result:'skipped', reason } |
+   { result:'retryable', reason:'quota'|'network'|'timeout' } | { result:'failed', reason, error }.
+   Every external call is a dep, so tests run without git, Tirion or a database.
+7. tirion-settings.toml at the repo root: allow editing files and running tests in the worktree;
+   deny git push, file deletion and web access. Use the syntax in docs/tirion-help/. Explain each
+   rule in a comment.
+
+Done when: unit tests pass, including the group-kill test, and a manual run
+`npm run execute-one -- --task <id>` against the Moment fork pushes a real fix branch.

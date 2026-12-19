@@ -14,10 +14,11 @@
     "precoverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
     "coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "dependencies": {
     "@future-agi/omega-core": "1.4.2",
     "@future-agi/omega-memory": "1.4.2",
-    "@future-agi/omega-sdk": "1.4.2"
+    "@future-agi/omega-sdk": "1.4.2",
+    "pg": "^8.23.1"
   }
 }

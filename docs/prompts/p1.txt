@@ -1,0 +1,59 @@
+You are building SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design; follow it, ask before deviating)
+- package.json, src/, test/ (existing Omega scaffold: defineHarness, defineAgentProcess)
+
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Omega packages are ONLY @future-agi/omega-core, @future-agi/omega-sdk, @future-agi/omega-memory (pinned 1.4.2).
+  Never install anything from the @omega scope.
+- Tests use node:test and node:assert/strict, in test/, named <module>.test.js. Every new
+  module gets tests; aim for 85%+ line coverage on new code (the SonarQube gate checks it).
+- No new dependencies unless the prompt names them. Prefer Node built-ins (fetch, child_process, fs).
+- No secrets in code, tests, fixtures or logs. Read config only through src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests to make checks pass.
+- Small functions, early returns, no cleverness. The code will be judged as "would a real team run this".
+- When done: run `npm test` and `npm run coverage`, show the results, and list every file you changed.
+
+You are running headless: there is no human to answer questions. Do not ask; make the reasonable choice the design doc implies and note it in your final message. Do not run `npm install` (no network); every allowed dependency is already installed. Do not run git commit or push. Start by writing a short plan, then build it, then run the checks.
+
+Task: build the shared foundation every later module uses. Keep the existing greeter agent and its tests working.
+
+1. src/shared/config.js
+   - loadConfig(env = process.env) returns a frozen object, validated. Fields:
+     databaseUrl, workerId, jobWindowTz ('Asia/Kolkata'), heartbeatMs (10000), leaseSeconds (45),
+     tirionTimeoutSec (600), maxAttempts (2), maxClaims (3), maxIssuesPerTask (5), maxDiffLines (30),
+     sonar: { hostUrl, token, organization, targetProjectKey },
+     github: { token, targetRepo (owner/name), botName, botEmail },
+     model: { budgetUsd }, runsDir ('runs').
+   - Missing required values throw one error that lists ALL missing names (never their values).
+   - Each process passes a "role" ('control' | 'worker') so only the fields that role needs are required.
+
+2. src/shared/redact.js
+   - redact(text): masks GitHub tokens (ghp_, github_pat_, gho_), SonarQube tokens (squ_, sqp_, sqa_),
+     Google API keys (AIza...), Bearer tokens, Discord webhook URLs, any `scheme://user:pass@host`
+     credentials, and any value of a known secret from config (exact-match list passed in).
+   - Replace with `[REDACTED]`. Tests for every pattern, plus a test that normal text is unchanged.
+
+3. src/shared/logger.js
+   - createLogger({ component, workerId, stream, secrets }) returns { info, warn, error, child(fields) }.
+   - One JSON object per line: { at (ISO UTC), level, component, worker, msg, ...fields }.
+     Every line goes through redact() before writing. Errors log message + first 15 stack lines.
+   - child() adds fixed fields such as task and ticket.
+
+4. src/shared/time.js
+   - formatIst(date) -> "11:05 PM" style text in Asia/Kolkata, for reports only. The database stays UTC.
+
+5. CI: .github/workflows/ci.yml
+   - On push and pull_request: Node 22.x, npm ci, npm run coverage, then the SonarQube Cloud scan
+     (SonarSource/sonarqube-scan-action, SONAR_TOKEN secret) reading coverage/lcov.info.
+   - Leave room for a postgres service container (Prompt 2 adds it).
+
+6. Housekeeping
+   - .gitignore ignores *.log everywhere; un-ignore run logs with `!runs/**` so runs/ is committed.
+   - .env.example: replace the old coordinator fields with the fields from config.js, values as
+     placeholders like `changeme`. Comment each one.
+   - package.json scripts: keep test and coverage; add "lint:secrets" that greps the repo for the
+     token patterns from redact.js and fails if any are found outside test/fixtures/redact-*.txt.
+
+Done when: npm test passes, npm run coverage writes coverage/lcov.info, the greeter tests still pass,
+and redact tests cover every pattern.
