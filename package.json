@@ -20,6 +20,8 @@
     "coverage": "node --test \"test/**/*.test.js\" --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
     "lint:secrets": "node scripts/lint-secrets.js",
     "plan": "node --env-file-if-exists=.env src/control/planCli.js",
+    "report": "node --env-file-if-exists=.env src/control/reportCli.js",
+    "doctor": "bash scripts/doctor.sh",
     "execute-one": "node --env-file-if-exists=.env src/worker/executeOneCli.js",
     "verify-one": "node --env-file-if-exists=.env src/worker/verifyOneCli.js",
     "worker": "node --env-file-if-exists=.env src/worker/main.js",

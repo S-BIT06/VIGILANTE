@@ -22,6 +22,7 @@ import { createLogger } from "../shared/logger.js";
 import { sleepUnlessAborted } from "../shared/time.js";
 import { startHeartbeat } from "./heartbeat.js";
 import { listOpenRuns } from "./checkpoints.js";
+import { createModelRotation } from "./modelRotation.js";
 import { createRunTaskDeps } from "./runTaskDeps.js";
 import { runTask } from "./taskWorkflow.js";
 import { checkTirionStatus } from "./tirion.js";
@@ -180,6 +181,8 @@ export async function startWorker({ config, pool, log, prune = pruneStaleWorktre
  * @returns {LoopDeps["processTask"]}
  */
 function taskProcessor({ config, pool, logger, github, stopSignal }) {
+  // One rotation for the whole worker: the model in use is remembered from task to task.
+  const models = createModelRotation({ models: config.tirionModels });
   return async (task, { shouldStop }) => {
     const taskLog = logger.child({ task: task.id, ticket: task.ticket });
     const beat = startHeartbeat({
@@ -199,6 +202,7 @@ function taskProcessor({ config, pool, logger, github, stopSignal }) {
         stopSignal,
         shouldStop,
         isFenced: beat.isFenced,
+        models,
         log: (message, fields) => taskLog.info(message, fields)
       });
       return await runTask(task, deps);

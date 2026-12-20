@@ -22,6 +22,13 @@
  * @property {Readonly<{ budgetUsd: number }>} model
  * @property {string} runsDir
  * @property {string} targetRepoDir Checkout of the target repo, used by the Planner to look for tests.
+ * @property {ReadonlyArray<ModelChoice>} tirionModels Models Tirion may use, in order of preference. Empty means Tirion's own default.
+ */
+
+/**
+ * @typedef {Object} ModelChoice
+ * @property {string} profile Saved Tirion provider profile (--build-provider-profile).
+ * @property {string} model Base model of that profile (--build-base-model).
  */
 
 const VALID_ROLES = ["control", "worker"];
@@ -90,6 +97,24 @@ function isPositiveNum(val) {
 function isValidRepo(val) {
   if (typeof val !== "string") return false;
   return /^[a-zA-Z0-9_\-]+\/[a-zA-Z0-9_\-\.]+$/.test(val);
+}
+
+/**
+ * Parses TIRION_MODELS: a comma-separated list of `<provider_profile>:<model>`.
+ * @param {string|undefined} text
+ * @returns {ModelChoice[]|null} Null when an entry is malformed.
+ */
+export function parseTirionModels(text) {
+  if (!text || text.trim() === "") return [];
+  /** @type {ModelChoice[]} */
+  const models = [];
+  for (const entry of text.split(",")) {
+    const trimmed = entry.trim();
+    const split = trimmed.indexOf(":");
+    if (split <= 0 || split === trimmed.length - 1) return null;
+    models.push({ profile: trimmed.slice(0, split).trim(), model: trimmed.slice(split + 1).trim() });
+  }
+  return models;
 }
 
 /**
@@ -173,6 +198,11 @@ export function loadConfig(env = process.env, options = {}) {
     invalid.push("GITHUB_REPO");
   }
 
+  const tirionModels = parseTirionModels(env.TIRION_MODELS);
+  if (tirionModels === null) {
+    invalid.push("TIRION_MODELS");
+  }
+
   if (missing.length > 0 || invalid.length > 0) {
     const parts = [];
     if (missing.length > 0) {
@@ -217,7 +247,8 @@ export function loadConfig(env = process.env, options = {}) {
       budgetUsd: Number(raw.budgetUsd)
     }),
     runsDir: /** @type {string} */ (raw.runsDir),
-    targetRepoDir: /** @type {string} */ (raw.targetRepoDir)
+    targetRepoDir: /** @type {string} */ (raw.targetRepoDir),
+    tirionModels: Object.freeze(tirionModels ?? [])
   });
 
   return config;

@@ -508,6 +508,44 @@ export async function releasePlanRun(pool, { jobId, hourStart }) {
 }
 
 /**
+ * Claims the report of one job. The row is the key: whoever inserts it writes the report, and
+ * every later caller gets false.
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @returns {Promise<boolean>}
+ */
+export async function claimReportRun(pool, jobId) {
+  const { rowCount } = await pool.query("INSERT INTO report_runs (job_id) VALUES ($1) ON CONFLICT (job_id) DO NOTHING", [jobId]);
+  return rowCount === 1;
+}
+
+/**
+ * Gives a claimed report back, after a failed write, so the next wake-up tries again.
+ * @param {Queryable} pool
+ * @param {string|number} jobId
+ * @returns {Promise<void>}
+ */
+export async function releaseReportRun(pool, jobId) {
+  await pool.query("DELETE FROM report_runs WHERE job_id = $1", [jobId]);
+}
+
+/**
+ * @param {Queryable} pool
+ * @returns {Promise<JobRow[]>} Jobs that ended ('stopped' or 'finished', for any reason), have no report yet and
+ *   no task whose lease is still alive (a worker finishing its step), oldest first.
+ */
+export async function listJobsNeedingReport(pool) {
+  const { rows } = await pool.query(
+    `SELECT j.* FROM jobs j
+     WHERE j.status IN ('stopped', 'finished')
+       AND NOT EXISTS (SELECT 1 FROM report_runs r WHERE r.job_id = j.id)
+       AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.job_id = j.id AND t.status = 'running' AND t.alive_until > now())
+     ORDER BY j.id`
+  );
+  return rows;
+}
+
+/**
  * @typedef {Object} JobIssueRow
  * @property {string} issue_key
  * @property {string|null} task_id

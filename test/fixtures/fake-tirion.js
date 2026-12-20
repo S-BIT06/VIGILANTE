@@ -13,6 +13,8 @@
 //   FAKE_TIRION_EDIT             set to 1 to make a real change: the first `var ` becomes `let ` in the
 //                                file named by the `File:` line of the prompt (the fix prompt format)
 //   FAKE_TIRION_VORTEX_EXIT      exit code of `tirion vortex status` (default 0)
+//   FAKE_TIRION_QUOTA_MODELS     comma-separated --build-base-model values that get a quota failure: the
+//                                files FAKE_TIRION_QUOTA_JSONL and FAKE_TIRION_QUOTA_STDERR, exit 1, no edit
 import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -24,8 +26,12 @@ if (process.argv[2] === "vortex") {
   process.exit(Number(env.FAKE_TIRION_VORTEX_EXIT ?? 0));
 }
 
+const modelFlag = process.argv.indexOf("--build-base-model");
+const model = modelFlag === -1 ? null : process.argv[modelFlag + 1];
+const isQuotaModel = model !== null && (env.FAKE_TIRION_QUOTA_MODELS ?? "").split(",").includes(model);
+
 if (env.FAKE_TIRION_RUN_LOG) {
-  appendFileSync(env.FAKE_TIRION_RUN_LOG, `${JSON.stringify({ pid: process.pid, cwd: process.cwd() })}\n`);
+  appendFileSync(env.FAKE_TIRION_RUN_LOG, `${JSON.stringify({ pid: process.pid, cwd: process.cwd(), model, argv: process.argv.slice(2) })}\n`);
 }
 
 function editFile() {
@@ -37,7 +43,7 @@ function editFile() {
   writeFileSync(target, readFileSync(target, "utf8").replace("var ", "let "));
 }
 
-if (env.FAKE_TIRION_EDIT === "1") editFile();
+if (env.FAKE_TIRION_EDIT === "1" && !isQuotaModel) editFile();
 
 if (env.FAKE_TIRION_ARGS_FILE) {
   writeFileSync(env.FAKE_TIRION_ARGS_FILE, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), env }));
@@ -52,7 +58,17 @@ if (env.FAKE_TIRION_CHILD_PID_FILE) {
   writeFileSync(env.FAKE_TIRION_CHILD_PID_FILE, String(child.pid));
 }
 
+function replayQuota() {
+  if (env.FAKE_TIRION_QUOTA_JSONL) process.stdout.write(readFileSync(env.FAKE_TIRION_QUOTA_JSONL));
+  if (env.FAKE_TIRION_QUOTA_STDERR) process.stderr.write(readFileSync(env.FAKE_TIRION_QUOTA_STDERR));
+  process.exitCode = 1;
+}
+
 function replay() {
+  if (isQuotaModel) {
+    replayQuota();
+    return;
+  }
   if (env.FAKE_TIRION_JSONL) process.stdout.write(readFileSync(env.FAKE_TIRION_JSONL));
   if (env.FAKE_TIRION_STDERR) process.stderr.write(readFileSync(env.FAKE_TIRION_STDERR));
   process.exitCode = Number(env.FAKE_TIRION_EXIT ?? 0);

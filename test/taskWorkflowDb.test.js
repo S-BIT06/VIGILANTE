@@ -21,13 +21,47 @@ const databaseUrl = findDatabaseUrl();
 const skip = databaseUrl ? false : "DATABASE_URL is not set: these tests need a real PostgreSQL (CI always sets it)";
 const LEASE = 45;
 const never = () => new Promise(() => {});
-const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+const POLL_MS = 20;
+const SETTLE_TIMEOUT_MS = 5000;
 
 describe("taskWorkflow checkpoints in PostgreSQL", { skip }, () => {
   /** @type {import("pg").Pool} */
   let pool;
   /** @type {string[]} */
   const jobIds = [];
+
+  /**
+   * @param {() => boolean} condition
+   * @param {string} what
+   * @returns {Promise<void>}
+   */
+  async function waitUntil(condition, what) {
+    const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+    while (!condition()) {
+      if (Date.now() > deadline) assert.fail(`timed out after ${SETTLE_TIMEOUT_MS} ms waiting for ${what}`);
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    }
+  }
+
+  /**
+   * Waits until worker A's checkpoint says that `node` runs next, so the test never depends on how
+   * fast A gets there. Fails with a clear message after 5 s.
+   * @param {string} taskId
+   * @param {string} node
+   * @returns {Promise<void>}
+   */
+  async function settle(taskId, node) {
+    const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+    let last = null;
+    for (;;) {
+      last = (await loadRunSummary(pool, taskId))?.next ?? null;
+      if (last && last.length === 1 && last[0] === node) return;
+      if (Date.now() > deadline) {
+        assert.fail(`worker A's checkpoint did not reach next=[${node}] within ${SETTLE_TIMEOUT_MS} ms (last seen: ${JSON.stringify(last)})`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    }
+  }
 
   before(async () => {
     pool = createPool(/** @type {string} */ (databaseUrl));
@@ -131,7 +165,7 @@ describe("taskWorkflow checkpoints in PostgreSQL", { skip }, () => {
 
       const a = await claim(jobId, "a");
       void runTask(a, realDeps(a, outside, callsA, { [dying]: never }));
-      await settle();
+      await settle(taskId, node);
       const saved = await loadRunSummary(pool, taskId);
       assert.equal(saved?.runId, `task-${taskId}`);
       assert.deepEqual(saved?.next, [node], "the checkpoint says which node runs next");
@@ -157,8 +191,11 @@ describe("taskWorkflow checkpoints in PostgreSQL", { skip }, () => {
     /** @type {Array<[string, any]>} */
     const callsB = [];
     const a = await claim(jobId, "a");
-    void runTask(a, realDeps(a, outside, [], { verify: never }));
-    await settle();
+    let verifyStarted = false;
+    void runTask(a, realDeps(a, outside, [], { verify: () => { verifyStarted = true; return never(); } }));
+    await settle(taskId, "verify");
+    // A writes step 'verifying' before it calls verify; change the row only after that, or A would overwrite it.
+    await waitUntil(() => verifyStarted, "worker A to reach verify");
     await pool.query("UPDATE tasks SET step = 'pr_open' WHERE id = $1", [taskId]); // the row is ahead of the checkpoint (next: verify)
 
     await expireLease(taskId);
@@ -182,8 +219,10 @@ describe("taskWorkflow checkpoints in PostgreSQL", { skip }, () => {
     const a = await claim(jobId, "a");
     /** @type {(value: any) => void} */
     let release = () => {};
-    const runA = runTask(a, realDeps(a, outside, callsA, { verify: () => new Promise((resolve) => (release = resolve)) }));
-    await settle();
+    let verifyStarted = false;
+    const runA = runTask(a, realDeps(a, outside, callsA, { verify: () => new Promise((resolve) => ((verifyStarted = true), (release = resolve))) }));
+    await settle(taskId, "verify");
+    await waitUntil(() => verifyStarted, "worker A to reach verify");
 
     await expireLease(taskId);
     const b = await claim(jobId, "b");

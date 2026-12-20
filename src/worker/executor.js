@@ -6,6 +6,7 @@ import { fencedUpdate } from "../shared/db.js";
 import { redact } from "../shared/redact.js";
 import { checkDiff, GUARD_REASONS } from "./diffGuard.js";
 import { commitFile, pushBranch } from "./git.js";
+import { createModelRotation, modelArgs, modelLabel } from "./modelRotation.js";
 import { removePromptFile, renderFixPrompt } from "./prompt.js";
 import { EXIT_CONNECTION_LOST, runTirion } from "./tirion.js";
 import { DEFAULT_BASE_REF, installTirionSettings, prepareWorktree, removeWorktree } from "./worktree.js";
@@ -52,6 +53,8 @@ import { DEFAULT_BASE_REF, installTirionSettings, prepareWorktree, removeWorktre
  * @property {(args: { dir: string, file: string, rules: string[], taskId: string|number, ticket: string|number }) => Promise<string>} commit
  * @property {(args: { dir: string, branch: string }) => Promise<void>} push
  * @property {(message: string, fields?: Record<string, any>) => void} [log]
+ * @property {import("./modelRotation.js").ModelRotation|null} [models] The worker's model list. Without it Tirion uses its own default model.
+ * @property {(kind: string, detail: Record<string, any>) => Promise<void>} [recordEvent] Writes an event of this task: tirion_run and model_fallback.
  */
 
 /**
@@ -135,7 +138,7 @@ function resultForGuard(guardReason) {
 /**
  * Adds this run's tokens and cost to the task row. Tirion bills even for a run that fails.
  * @param {ExecutorDeps} deps
- * @param {ExecutorTask} task
+ * @param {ExecutorTask} task Its token and cost sums are updated after an accepted write.
  * @param {string|number} ticket
  * @param {TirionResult} run
  * @returns {Promise<boolean>} False when fenced.
@@ -143,14 +146,80 @@ function resultForGuard(guardReason) {
 async function recordUsage(deps, task, ticket, run) {
   const used = run.tokens.input + run.tokens.output;
   if (used === 0 && run.costUsd === 0) return true;
-  return deps.fencedUpdate({
-    taskId: task.id,
-    ticket,
-    fields: {
-      tokens: Number(task.tokens ?? 0) + used,
-      cost_usd: Number((Number(task.cost_usd ?? 0) + run.costUsd).toFixed(4))
-    }
-  });
+  const tokens = Number(task.tokens ?? 0) + used;
+  const costUsd = Number((Number(task.cost_usd ?? 0) + run.costUsd).toFixed(4));
+  const saved = await deps.fencedUpdate({ taskId: task.id, ticket, fields: { tokens, cost_usd: costUsd } });
+  // The sums are carried on, so a second run in the same step (a model fallback) adds to this one.
+  if (saved) Object.assign(task, { tokens, cost_usd: costUsd });
+  return saved;
+}
+
+/**
+ * Writes an event. The event log must not decide the outcome of a fix, so a failed write is only logged.
+ * @param {ExecutorDeps} deps
+ * @param {string} kind
+ * @param {Record<string, any>} detail
+ * @returns {Promise<void>}
+ */
+async function note(deps, kind, detail) {
+  if (!deps.recordEvent) return;
+  try {
+    await deps.recordEvent(kind, detail);
+  } catch (error) {
+    deps.log?.("executor event failed", { kind, error: messageOf(error) });
+  }
+}
+
+/**
+ * @typedef {Object} TirionStep
+ * @property {string} promptPath
+ * @property {string} dir
+ * @property {number} attempt
+ * @property {ExecutorTask} task
+ * @property {string|number} ticket
+ */
+
+/**
+ * Runs Tirion with the worker's current model. On a quota result it retries the same step at once
+ * with the next model, until every model has answered quota; only then is the quota result returned
+ * (and the caller backs off). Every run is recorded with the model it used.
+ * @param {ExecutorDeps} deps
+ * @param {TirionStep} step
+ * @returns {Promise<TirionResult|null>} Null when the ticket is stale.
+ */
+async function runWithFallback(deps, { promptPath, dir, attempt, task: taskRow, ticket }) {
+  const task = { ...taskRow };
+  const rotation = deps.models ?? null;
+  const tries = Math.max(1, rotation?.size ?? 1);
+  /** @type {TirionResult|null} */
+  let run = null;
+  for (let i = 0; i < tries; i += 1) {
+    const model = rotation?.current() ?? null;
+    run = await deps.runTirion({
+      promptPath,
+      cwd: dir,
+      timeoutSec: deps.timeoutSec,
+      accessArgs: [...deps.accessArgs, ...modelArgs(model)],
+      env: deps.tirionEnv
+    });
+    const label = model ? modelLabel(model) : null;
+    deps.log?.("tirion finished", { kind: run.kind, exitCode: run.exitCode, timedOut: run.timedOut, tokens: run.tokens, costUsd: run.costUsd, model: label });
+    await note(deps, "tirion_run", {
+      model: label,
+      kind: run.kind,
+      exitCode: run.exitCode,
+      timedOut: run.timedOut,
+      attempt,
+      tokensIn: run.tokens.input,
+      tokensOut: run.tokens.output,
+      costUsd: run.costUsd
+    });
+    if (!(await recordUsage(deps, task, ticket, run))) return null;
+    if (run.kind !== "quota" || !rotation || i === tries - 1) break;
+    const next = rotation.advance();
+    await note(deps, "model_fallback", { from: label, to: next ? modelLabel(next) : null });
+  }
+  return run;
 }
 
 /**
@@ -180,11 +249,11 @@ async function recordAndPush(deps, { task, ticket, dir, branch, commit }) {
  */
 
 /**
- * @param {{ task: ExecutorTask, issues: PromptIssue[], ticket: string|number, previousError?: string, deps: ExecutorDeps }} args
+ * @param {{ task: ExecutorTask, issues: PromptIssue[], ticket: string|number, attempt: number, previousError?: string, deps: ExecutorDeps }} args
  * @param {RunState} state
  * @returns {Promise<ExecuteResult>}
  */
-async function runPipeline({ task, issues, ticket, previousError, deps }, state) {
+async function runPipeline({ task, issues, ticket, attempt, previousError, deps }, state) {
   const testCommand = await deps.testCommandFor(task.file);
   if (!testCommand) return { result: "skipped", reason: "no_tests" };
   if (!(await deps.fencedUpdate({ taskId: task.id, ticket, fields: { step: "fixing" } }))) return FENCED;
@@ -195,15 +264,8 @@ async function runPipeline({ task, issues, ticket, previousError, deps }, state)
   await deps.installSettings(dir);
   state.promptPath = await deps.renderFixPrompt({ file: task.file, issues, testCommand, previousError });
 
-  const run = await deps.runTirion({
-    promptPath: state.promptPath,
-    cwd: dir,
-    timeoutSec: deps.timeoutSec,
-    accessArgs: deps.accessArgs,
-    env: deps.tirionEnv
-  });
-  deps.log?.("tirion finished", { kind: run.kind, exitCode: run.exitCode, timedOut: run.timedOut, tokens: run.tokens, costUsd: run.costUsd });
-  if (!(await recordUsage(deps, task, ticket, run))) return FENCED;
+  const run = await runWithFallback(deps, { promptPath: state.promptPath, dir, attempt, task, ticket });
+  if (!run) return FENCED;
   const early = resultForRun(run);
   if (early) return early;
 
@@ -227,7 +289,7 @@ export async function execute({ task, issues, ticket, attempt, previousError, de
   const state = { dir: null, promptPath: null, keepWorktree: false };
   deps.log?.("executor start", { task: task.id, ticket, attempt, file: task.file });
   try {
-    return await runPipeline({ task, issues, ticket, previousError, deps }, state);
+    return await runPipeline({ task, issues, ticket, attempt, previousError, deps }, state);
   } catch (error) {
     return failureFromError(error, "executor_error");
   } finally {
@@ -280,6 +342,7 @@ export function createExecutorDeps({ config, pool, repoDir = config.targetRepoDi
     checkDiff,
     commit: (args) => commitFile({ ...args, identity }),
     push: (args) => pushBranch({ ...args, token }),
+    models: createModelRotation({ models: config.tirionModels }),
     log
   };
 }

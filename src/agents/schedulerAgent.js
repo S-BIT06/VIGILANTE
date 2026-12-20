@@ -17,7 +17,7 @@
 export function defineSchedulerAgent(harness, { run, stopSignal }) {
   return harness.defineAgentProcess({
     name: "control",
-    duty: "Watch every running job: run the Planner at the start and hourly inside the window, and stop the job at the window end or when the budget is spent.",
+    duty: "Watch every running job: run the Planner at the start and hourly inside the window, stop the job at the window end or when the budget is spent, and write the morning report once for every job that has ended.",
     scopes: ["sonar:read", "db:jobs:write", "db:tasks:write", "db:events:write", "fs:target-repo:read"],
     main: async (ctx) => {
       const stop = new AbortController();

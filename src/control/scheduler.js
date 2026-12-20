@@ -5,12 +5,14 @@ import { defineHarness } from "@future-agi/omega-sdk";
 import { defineSchedulerAgent } from "../agents/schedulerAgent.js";
 import { sandboxFor } from "../sandbox/workspaceOnlyProvider.js";
 import { loadConfig } from "../shared/config.js";
-import { claimPlanRun, createPool, databaseNow, jobSpend, listRunningJobs, recordEvent, releasePlanRun, stopJob } from "../shared/db.js";
+import { runReporterAgent } from "../agents/reporterAgent.js";
+import { claimPlanRun, claimReportRun, createPool, databaseNow, jobSpend, listJobsNeedingReport, listRunningJobs, recordEvent, releasePlanRun, releaseReportRun, stopJob } from "../shared/db.js";
 import { createLogger } from "../shared/logger.js";
 import { redact } from "../shared/redact.js";
 import { createSonarClient } from "../shared/sonar.js";
 import { sleepUnlessAborted } from "../shared/time.js";
 import { plan } from "./planner.js";
+import { createTirionSummarizer } from "./reportSummary.js";
 import { loadRules } from "./rules.js";
 
 /**
@@ -35,6 +37,7 @@ const HOUR_MS = 3_600_000;
  * @property {import("../shared/db.js").Queryable} db
  * @property {() => Promise<Date>} now The database's clock unless a test says otherwise.
  * @property {(job: import("../shared/db.js").JobRow) => Promise<import("./planner.js").PlanCounts>} planJob
+ * @property {(job: import("../shared/db.js").JobRow) => Promise<unknown>} [reportJob] Writes the report of an ended job. Without it no reports are written.
  * @property {Log} log
  */
 
@@ -109,7 +112,33 @@ export async function tickJob(deps, job, now) {
 }
 
 /**
- * One pass over every running job. A failure for one job is logged and does not stop the others.
+ * Writes the report of every ended job that has none, once per job: the claim in report_runs is the
+ * key, so a second control process or a restart never writes it twice. A failed report gives the
+ * claim back, so the next pass tries again.
+ * @param {SchedulerDeps} deps
+ * @returns {Promise<number>} How many reports were written.
+ */
+export async function reportEndedJobs(deps) {
+  const { db, log, reportJob } = deps;
+  if (!reportJob) return 0;
+  let written = 0;
+  for (const job of await listJobsNeedingReport(db)) {
+    if (!(await claimReportRun(db, job.id))) continue;
+    try {
+      await reportJob(job);
+      written += 1;
+      await recordEvent(db, { jobId: job.id, worker: "control", kind: "report_written", detail: { status: job.status } });
+    } catch (error) {
+      await releaseReportRun(db, job.id);
+      log.error("report failed; will try again", { jobId: job.id, err: error });
+    }
+  }
+  return written;
+}
+
+/**
+ * One pass over every running job, then the reports of ended jobs. A failure for one job is logged
+ * and does not stop the others.
  * @param {SchedulerDeps} deps
  * @returns {Promise<Array<{ jobId: string, action: TickAction|"error" }>>}
  */
@@ -123,6 +152,11 @@ export async function runTick(deps) {
       deps.log.error("tick failed for job", { jobId: job.id, err: error });
       results.push({ jobId: job.id, action: /** @type {"error"} */ ("error") });
     }
+  }
+  try {
+    await reportEndedJobs(deps);
+  } catch (error) {
+    deps.log.error("reporting failed", { err: error });
   }
   return results;
 }
@@ -234,6 +268,14 @@ export async function main(env = process.env, options = {}) {
         db: pool,
         now: options.now ? async () => /** @type {() => Date} */ (options.now)() : () => databaseNow(pool),
         planJob: await plannerFor(config, pool, options.fetch),
+        reportJob: (/** @type {import("../shared/db.js").JobRow} */ job) =>
+          runReporterAgent(harness, {
+            db: pool,
+            jobId: job.id,
+            runsDir: path.resolve(config.runsDir),
+            summarize: createTirionSummarizer({ models: config.tirionModels, env }),
+            secrets
+          }),
         log: logger
       };
       logger.info("control_start", { windowTz: config.jobWindowTz });

@@ -4,6 +4,7 @@ import { sleepUnlessAborted } from "../shared/time.js";
 import { createTaskCheckpoints } from "./checkpoints.js";
 import { createExecutorDeps, execute } from "./executor.js";
 import { pushCommitToBranch } from "./git.js";
+import { createModelRotation } from "./modelRotation.js";
 import { createOpenPrDeps, openOrReusePr } from "./openPr.js";
 import { createVerifierDeps, verify } from "./verifier.js";
 import { ensureWorktreeAt } from "./worktree.js";
@@ -23,6 +24,7 @@ import { ensureWorktreeAt } from "./worktree.js";
  * @property {() => boolean|Promise<boolean>} shouldStop
  * @property {() => boolean} isFenced
  * @property {NodeJS.ProcessEnv} [env]
+ * @property {import("./modelRotation.js").ModelRotation} [models] The worker's model rotation, shared by all its tasks. Defaults to a new one from TIRION_MODELS.
  * @property {(message: string, fields?: Record<string, any>) => void} [log]
  */
 
@@ -47,7 +49,7 @@ export function trackUsage(usage, fenced) {
  * @param {TaskBindings} bindings
  * @returns {import("./runTask.js").RunTaskDeps}
  */
-export function createRunTaskDeps({ config, pool, task, github, stopSignal, shouldStop, isFenced, env = process.env, log }) {
+export function createRunTaskDeps({ config, pool, task, github, stopSignal, shouldStop, isFenced, env = process.env, models, log }) {
   const ticket = /** @type {string} */ (task.ticket);
   /** @param {Record<string, string|number|null>} fields */
   const fenced = (fields) => fencedUpdate(pool, { taskId: task.id, ticket, fields });
@@ -55,15 +57,23 @@ export function createRunTaskDeps({ config, pool, task, github, stopSignal, shou
   const executorDeps = createExecutorDeps({ config, pool, env, log });
   const verifierDeps = { ...createVerifierDeps({ config, pool, task, ticket, env, log }), pollIntervalMs: config.analysisPollMs };
 
+  /**
+   * @param {string} kind
+   * @param {Record<string, any>} [detail]
+   */
+  const record = async (kind, detail = {}) => {
+    await recordEvent(pool, { jobId: task.job_id, taskId: task.id, worker: config.workerId, ticket, kind, detail });
+    log?.(`event ${kind}`, { kind, ...detail });
+  };
+
   executorDeps.fencedUpdate = trackUsage(usage, fenced);
+  executorDeps.models = models ?? createModelRotation({ models: config.tirionModels });
+  executorDeps.recordEvent = record;
 
   return {
     maxAttempts: config.maxAttempts,
     fencedUpdate: fenced,
-    recordEvent: async (kind, detail = {}) => {
-      await recordEvent(pool, { jobId: task.job_id, taskId: task.id, worker: config.workerId, ticket, kind, detail });
-      log?.(`event ${kind}`, { kind, ...detail });
-    },
+    recordEvent: record,
     loadIssues: () => listTaskIssues(pool, task.id),
     execute: ({ issues, attempt, previousError, commit }) =>
       execute({
