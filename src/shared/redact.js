@@ -6,7 +6,7 @@
 export const LEAK_PATTERNS = {
   githubToken: /\b(ghp_[a-zA-Z0-9]{36,}|github_pat_[a-zA-Z0-9_]{22,}|gho_[a-zA-Z0-9]{36,}|ghs_[a-zA-Z0-9]{36,}|ghr_[a-zA-Z0-9]{36,})\b/g,
   sonarToken: /\b(squ_[a-fA-F0-9]{40}|sqp_[a-fA-F0-9]{40}|sqa_[a-fA-F0-9]{40})\b/gi,
-  googleKey: /\bAIza[0-9A-Za-z\-_]{35,}\b/g,
+  googleKey: /\bAIza[0-9A-Za-z\-_]{35,}(?![0-9A-Za-z\-_])/g,
   discordWebhook: /https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d+\/[a-zA-Z0-9_\-]+/g
 };
 
@@ -15,8 +15,10 @@ export const LEAK_PATTERNS = {
  */
 export const TOKEN_PATTERNS = {
   ...LEAK_PATTERNS,
-  bearerToken: /\b[Bb]earer\s+[a-zA-Z0-9\-._~+/=]{16,}/g,
-  credentials: /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^:\s@]+):([^@\s]+)@/g
+  bearerToken: /\bbearer\s+[a-zA-Z0-9\-._~+/=]{16,}/gi,
+  // The user part may be empty (redis://:pass@host) but never holds `/`, quotes or whitespace;
+  // the password never holds quotes or whitespace. This keeps a match inside one JSON string.
+  credentials: /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^:\s@/"']*):([^@\s"']+)@/g
 };
 
 /**

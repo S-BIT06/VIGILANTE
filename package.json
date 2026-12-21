@@ -17,7 +17,7 @@
     "control": "node --env-file-if-exists=.env src/control/scheduler.js",
     "test": "node --test \"test/**/*.test.js\"",
     "precoverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
-    "coverage": "node --test \"test/**/*.test.js\" --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info",
+    "coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.js\"",
     "lint:secrets": "node scripts/lint-secrets.js",
     "plan": "node --env-file-if-exists=.env src/control/planCli.js",
     "report": "node --env-file-if-exists=.env src/control/reportCli.js",

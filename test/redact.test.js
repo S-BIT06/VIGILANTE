@@ -64,6 +64,60 @@ describe("shared/redact", () => {
     assert.equal(result, "12345");
   });
 
+  it("does not merge JSON fields when a URL is followed by a value with an at sign", () => {
+    const line = '{"pr":"https://github.com/a/b/pull/1","pkg":"@future-agi/omega-core"}';
+    assert.equal(redact(line), line);
+    const port = '{"url":"http://h:9000","pkg":"@future-agi/omega-core"}';
+    assert.equal(redact(port), port);
+    const jsonl = '{"url":"http://h:9000"}\n{"pkg":"@scope/name"}\n';
+    assert.equal(redact(jsonl), jsonl);
+    for (const l of redact(jsonl).trim().split("\n")) JSON.parse(l);
+  });
+
+  it("masks credentials with an empty user part", () => {
+    assert.equal(redact("redis://:hunter2@cache:6379/0"), "redis://[REDACTED]:[REDACTED]@cache:6379/0");
+    assert.equal(redact("postgres://user:pa$$word@host/db"), "postgres://[REDACTED]:[REDACTED]@host/db");
+  });
+
+  it("leaves a URL with a port followed by an at-sign value unchanged, and keeps JSONL parseable", () => {
+    const line = '{"url":"http://h:9000","pkg":"@future-agi/omega-core"}';
+    assert.equal(redact(line), line);
+    const jsonl = line + "\n" + '{"pr":"https://github.com/a/b/pull/1","pkg":"@scope/name"}';
+    assert.equal(redact(jsonl), jsonl);
+    for (const l of redact(jsonl).split("\n")) JSON.parse(l);
+  });
+
+  it("masks bearer tokens in any case", () => {
+    const token = "abcdEFGH12345678" + "ijklMNOP";
+    assert.equal(redact(`Authorization: BEARER ${token}`), "Authorization: Bearer [REDACTED]");
+    assert.equal(redact(`authorization: bearer ${token}`), "authorization: Bearer [REDACTED]");
+    assert.equal(redact("BEARER tokens are used for auth."), "BEARER tokens are used for auth.");
+  });
+
+  it("masks a Google key that ends in a dash", () => {
+    const key = "AIza" + "b".repeat(34) + "-";
+    assert.equal(redact(`Key: ${key} end`), "Key: [REDACTED] end");
+    assert.equal(matchLeakPattern(`Key: ${key} end`), "googleKey");
+  });
+
+  it("masks SonarQube tokens (squ_, sqp_, sqa_)", () => {
+    const hex = "0123456789abcdef".repeat(3).slice(0, 40);
+    for (const prefix of ["squ" + "_", "sqp" + "_", "sqa" + "_"]) {
+      const text = `Sonar: ${prefix}${hex}`;
+      assert.equal(redact(text), "Sonar: [REDACTED]");
+      assert.equal(matchLeakPattern(text), "sonarToken");
+    }
+  });
+
+  it("masks fine-grained GitHub tokens (github_pat_) and OAuth tokens (gho_)", () => {
+    const pat = "github" + "_pat_" + "A1b2C3d4E5f6G7h8I9j0K1_";
+    const gho = "gh" + "o_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8";
+    for (const token of [pat, gho]) {
+      assert.equal(redact(`Token: ${token}`), "Token: [REDACTED]");
+      assert.equal(matchLeakPattern(`Token: ${token}`), "githubToken");
+    }
+  });
+
   it("masks known secrets from config exact-match list", () => {
     const secrets = ["supersecret123", "my_api_key", "ab"];
     const text = "Using secret supersecret123, key my_api_key, and short ab.";

@@ -102,6 +102,65 @@ describe("shared/config", () => {
   });
 });
 
+describe("shared/config optional and cross-checked settings", () => {
+  const base = {
+    DATABASE_URL: "postgres://user:pass@localhost:5432/db",
+    SONAR_TOKEN: "test-sonar-token",
+    SONAR_ORGANIZATION: "my-org",
+    SONAR_PROJECT_KEY: "my-proj",
+    GITHUB_TOKEN: "test-github-token",
+    GITHUB_REPO: "owner/repo"
+  };
+
+  /**
+   * @param {Record<string, string>} extra
+   * @returns {string}
+   */
+  function failure(extra) {
+    try {
+      loadConfig({ ...base, ...extra });
+    } catch (err) {
+      return /** @type {Error} */ (err).message;
+    }
+    return "";
+  }
+
+  it("treats a blank JOB_ID as not set", () => {
+    for (const blank of ["", "  "]) {
+      assert.equal(loadConfig({ ...base, JOB_ID: blank }).jobId, null);
+    }
+    assert.equal(loadConfig({ ...base, JOB_ID: "7" }).jobId, "7");
+    assert.equal(failure({ JOB_ID: "abc" }), "Invalid configuration: JOB_ID");
+  });
+
+  it("treats every other blank optional setting as not set", () => {
+    const blanks = {
+      JOB_WINDOW_TZ: "", HEARTBEAT_MS: " ", LEASE_SECONDS: "  ", TIRION_TIMEOUT_SEC: "", MAX_ATTEMPTS: " ",
+      MAX_CLAIMS: "", MAX_ISSUES_PER_TASK: " ", MAX_DIFF_LINES: "", IDLE_SLEEP_MS: "  ", ANALYSIS_POLL_MS: "",
+      PR_INTERVAL_MS: " ", OMEGA_HARNESS_DIR: " ", SONAR_HOST_URL: "", GITHUB_BOT_NAME: " ", GITHUB_BOT_EMAIL: "",
+      GITHUB_OWNER: " ", BUDGET_USD: " ", RUNS_DIR: "", TARGET_REPO_DIR: " ", TIRION_MODELS: " "
+    };
+    const blank = loadConfig({ ...base, ...blanks });
+    const unset = loadConfig(base);
+    assert.deepEqual(blank, unset);
+  });
+
+  it("rejects HEARTBEAT_MS that is not smaller than LEASE_SECONDS * 1000, without the value", () => {
+    assert.equal(failure({ HEARTBEAT_MS: "45000" }), "Invalid configuration: HEARTBEAT_MS");
+    assert.equal(failure({ HEARTBEAT_MS: "50000" }), "Invalid configuration: HEARTBEAT_MS");
+    assert.equal(failure({ HEARTBEAT_MS: "4000", LEASE_SECONDS: "4" }), "Invalid configuration: HEARTBEAT_MS");
+    assert.equal(loadConfig({ ...base, HEARTBEAT_MS: "44999" }).heartbeatMs, 44999);
+    assert.equal(loadConfig({ ...base, HEARTBEAT_MS: "4999", LEASE_SECONDS: "5" }).heartbeatMs, 4999);
+  });
+
+  it("rejects MAX_ATTEMPTS above 2, without the value", () => {
+    assert.equal(failure({ MAX_ATTEMPTS: "3" }), "Invalid configuration: MAX_ATTEMPTS");
+    assert.equal(failure({ MAX_ATTEMPTS: "99" }), "Invalid configuration: MAX_ATTEMPTS");
+    assert.equal(loadConfig({ ...base, MAX_ATTEMPTS: "1" }).maxAttempts, 1);
+    assert.equal(loadConfig({ ...base, MAX_ATTEMPTS: "2" }).maxAttempts, 2);
+  });
+});
+
 describe("shared/config loadDatabaseUrl", () => {
   it("returns DATABASE_URL without needing any other setting", () => {
     assert.equal(loadDatabaseUrl({ DATABASE_URL: "postgres://u:p@localhost/db" }), "postgres://u:p@localhost/db");

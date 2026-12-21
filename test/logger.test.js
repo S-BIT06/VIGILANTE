@@ -114,6 +114,90 @@ describe("shared/logger", () => {
     assert.notEqual(line.at, "spoofed-at");
   });
 
+  it("masks a secret that holds a quote or backslash, which JSON would escape", () => {
+    const stream = new MemoryStream();
+    const secret = 'pa"ss\\word';
+    const logger = createLogger({ component: "executor", stream, secrets: [secret] });
+    logger.info(`using ${secret}`, { [`k${secret}`]: secret, nested: { list: [secret] } });
+    const text = stream.chunks[0];
+    const line = JSON.parse(text);
+    assert.doesNotMatch(text, /pa\\"ss/);
+    assert.equal(line.msg, "using [REDACTED]");
+    assert.equal(line.nested.list[0], "[REDACTED]");
+    assert.ok(Object.keys(line).includes("k[REDACTED]"));
+  });
+
+  it("keeps the line valid when a secret equals a number", () => {
+    const stream = new MemoryStream();
+    const logger = createLogger({ component: "executor", stream, secrets: ["12345"] });
+    logger.info("count", { taskId: 12345, text: "id 12345" });
+    const line = JSON.parse(stream.chunks[0]);
+    assert.equal(line.taskId, 12345);
+    assert.equal(line.text, "id [REDACTED]");
+  });
+
+  it("writes a BigInt as a string without throwing", () => {
+    const stream = new MemoryStream();
+    const logger = createLogger({ component: "executor", stream });
+    logger.info("big", { n: 12345678901234567890n, list: [1n] });
+    const line = JSON.parse(stream.chunks[0]);
+    assert.equal(line.n, "12345678901234567890");
+    assert.deepEqual(line.list, ["1"]);
+  });
+
+  it("writes a circular reference as [Circular] but a shared object twice", () => {
+    const stream = new MemoryStream();
+    const logger = createLogger({ component: "executor", stream });
+    /** @type {Record<string, any>} */
+    const loop = { name: "loop" };
+    loop.self = loop;
+    const shared = { a: 1 };
+    logger.info("cycle", { loop, first: shared, second: shared, both: [shared, shared] });
+    assert.equal(stream.chunks.length, 1);
+    const line = JSON.parse(stream.chunks[0]);
+    assert.equal(line.loop.self, "[Circular]");
+    assert.equal(line.loop.name, "loop");
+    assert.deepEqual(line.first, { a: 1 });
+    assert.deepEqual(line.second, { a: 1 });
+    assert.deepEqual(line.both, [{ a: 1 }, { a: 1 }]);
+  });
+
+  it("describes an Error under any field name or nested, redacted and capped", () => {
+    const stream = new MemoryStream();
+    const logger = createLogger({ component: "executor", stream, secrets: ["mysecret"] });
+    const err = new Error("failed with mysecret");
+    err.stack = "Error: failed\n" + Array.from({ length: 20 }, (_, i) => `    at mysecret ${i}`).join("\n");
+    logger.error("bad", { cause: err, deep: { list: [err] } });
+    const text = stream.chunks[0];
+    assert.doesNotMatch(text, /mysecret/);
+    const line = JSON.parse(text);
+    for (const value of [line.cause, line.deep.list[0]]) {
+      assert.equal(value.name, "Error");
+      assert.equal(value.message, "failed with [REDACTED]");
+      assert.equal(value.stack.length, 15);
+    }
+  });
+
+  it("keeps ISO form for dates and never throws on odd values", () => {
+    const stream = new MemoryStream();
+    const logger = createLogger({ component: "executor", stream });
+    const when = new Date("2026-01-02T03:04:05.000Z");
+    const getter = { get boom() { throw new Error("no"); } };
+    assert.doesNotThrow(() => logger.info("odd", { when, bad: new Date(NaN), getter, fn() {}, sym: Symbol("s") }));
+    const line = JSON.parse(stream.chunks[0]);
+    assert.equal(line.when, "2026-01-02T03:04:05.000Z");
+    assert.equal(line.bad, null);
+    assert.equal(line.getter.boom, "[Unreadable]");
+    assert.ok(!("fn" in line));
+  });
+
+  it("keeps field order", () => {
+    const stream = new MemoryStream();
+    const logger = createLogger({ component: "c", workerId: "w", stream, fields: { a: 1 } });
+    logger.info("m", { b: 2 });
+    assert.deepEqual(Object.keys(JSON.parse(stream.chunks[0])), ["a", "b", "at", "level", "component", "worker", "msg"]);
+  });
+
   it("supports child loggers with fixed fields", () => {
     const stream = new MemoryStream();
     const parent = createLogger({

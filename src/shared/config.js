@@ -33,6 +33,9 @@
 
 const VALID_ROLES = ["control", "worker"];
 
+/** Most attempts per task the database allows. */
+const MAX_ATTEMPTS_LIMIT = 2;
+
 const REQUIRED = {
   control: [
     "DATABASE_URL",
@@ -140,35 +143,45 @@ export function loadConfig(env = process.env, options = {}) {
     throw new Error(`Invalid role: ${role}`);
   }
 
+  /**
+   * An optional setting that is unset, empty or only blanks counts as not set.
+   * @param {string} name
+   * @returns {string | undefined}
+   */
+  const optional = (name) => {
+    const value = env[name];
+    return typeof value === "string" && value.trim() !== "" ? value : undefined;
+  };
+
   /** @type {Record<string, string | undefined>} */
   const raw = {
     databaseUrl: env.DATABASE_URL,
     workerId: role === "worker" ? env.WORKER_ID : (env.WORKER_ID || "control"),
-    jobWindowTz: env.JOB_WINDOW_TZ || "Asia/Kolkata",
-    heartbeatMs: env.HEARTBEAT_MS || "10000",
-    leaseSeconds: env.LEASE_SECONDS || "45",
-    tirionTimeoutSec: env.TIRION_TIMEOUT_SEC || "600",
-    maxAttempts: env.MAX_ATTEMPTS || "2",
-    maxClaims: env.MAX_CLAIMS || "3",
-    maxIssuesPerTask: env.MAX_ISSUES_PER_TASK || "5",
-    maxDiffLines: env.MAX_DIFF_LINES || "30",
-    idleSleepMs: env.IDLE_SLEEP_MS || "30000",
-    analysisPollMs: env.ANALYSIS_POLL_MS || "20000",
-    prIntervalMs: env.PR_INTERVAL_MS || "60000",
-    jobId: env.JOB_ID || "",
-    harnessDir: env.OMEGA_HARNESS_DIR || `.omega/${role === "worker" ? env.WORKER_ID : "control"}`,
-    sonarHostUrl: env.SONAR_HOST_URL || "https://sonarcloud.io",
+    jobWindowTz: optional("JOB_WINDOW_TZ") || "Asia/Kolkata",
+    heartbeatMs: optional("HEARTBEAT_MS") || "10000",
+    leaseSeconds: optional("LEASE_SECONDS") || "45",
+    tirionTimeoutSec: optional("TIRION_TIMEOUT_SEC") || "600",
+    maxAttempts: optional("MAX_ATTEMPTS") || "2",
+    maxClaims: optional("MAX_CLAIMS") || "3",
+    maxIssuesPerTask: optional("MAX_ISSUES_PER_TASK") || "5",
+    maxDiffLines: optional("MAX_DIFF_LINES") || "30",
+    idleSleepMs: optional("IDLE_SLEEP_MS") || "30000",
+    analysisPollMs: optional("ANALYSIS_POLL_MS") || "20000",
+    prIntervalMs: optional("PR_INTERVAL_MS") || "60000",
+    jobId: optional("JOB_ID") || "",
+    harnessDir: optional("OMEGA_HARNESS_DIR") || `.omega/${role === "worker" ? env.WORKER_ID : "control"}`,
+    sonarHostUrl: optional("SONAR_HOST_URL") || "https://sonarcloud.io",
     sonarToken: env.SONAR_TOKEN,
     sonarOrganization: env.SONAR_ORGANIZATION,
     sonarTargetProjectKey: env.SONAR_PROJECT_KEY,
     githubToken: env.GITHUB_TOKEN,
     githubTargetRepo: env.GITHUB_REPO,
-    githubBotName: env.GITHUB_BOT_NAME || "sharik-layla-bot",
-    githubBotEmail: env.GITHUB_BOT_EMAIL || "bot@sharik-layla.local",
-    githubOwner: env.GITHUB_OWNER || "",
-    budgetUsd: env.BUDGET_USD || "10.00",
-    runsDir: env.RUNS_DIR || "runs",
-    targetRepoDir: env.TARGET_REPO_DIR || ".worktrees/target"
+    githubBotName: optional("GITHUB_BOT_NAME") || "sharik-layla-bot",
+    githubBotEmail: optional("GITHUB_BOT_EMAIL") || "bot@sharik-layla.local",
+    githubOwner: optional("GITHUB_OWNER") || "",
+    budgetUsd: optional("BUDGET_USD") || "10.00",
+    runsDir: optional("RUNS_DIR") || "runs",
+    targetRepoDir: optional("TARGET_REPO_DIR") || ".worktrees/target"
   };
 
   /** @type {string[]} */
@@ -184,13 +197,23 @@ export function loadConfig(env = process.env, options = {}) {
   }
 
   for (const [prop, envName] of POSITIVE_INTS) {
-    const val = env[envName];
-    if (val !== undefined && !isPositiveInt(raw[prop])) {
+    if (optional(envName) !== undefined && !isPositiveInt(raw[prop])) {
       invalid.push(envName);
     }
   }
 
-  if (env.BUDGET_USD !== undefined && !isPositiveNum(raw.budgetUsd)) {
+  // The lease must outlive the time between two heartbeats, or it expires between beats.
+  if (!invalid.includes("HEARTBEAT_MS") && !invalid.includes("LEASE_SECONDS")
+    && Number(raw.heartbeatMs) >= Number(raw.leaseSeconds) * 1000) {
+    invalid.push("HEARTBEAT_MS");
+  }
+
+  // The database allows at most 2 attempts per task.
+  if (!invalid.includes("MAX_ATTEMPTS") && Number(raw.maxAttempts) > MAX_ATTEMPTS_LIMIT) {
+    invalid.push("MAX_ATTEMPTS");
+  }
+
+  if (optional("BUDGET_USD") !== undefined && !isPositiveNum(raw.budgetUsd)) {
     invalid.push("BUDGET_USD");
   }
 
