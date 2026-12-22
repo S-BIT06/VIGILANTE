@@ -17,6 +17,7 @@
  * @property {number} idleSleepMs How long a worker waits when no task can be claimed.
  * @property {number} analysisPollMs How often the Verifier asks SonarQube whether the pushed commit was analysed.
  * @property {number} prIntervalMs Least time between two PRs of one worker.
+ * @property {number} outageSeconds A gap between two passes of the control process longer than this many seconds is recorded as an outage.
  * @property {string|null} jobId The job a worker serves. Null for roles that serve none.
  * @property {string} harnessDir Folder of the Omega harness and of the worker's local saved state.
  * @property {Readonly<{ hostUrl: string, token: string, organization: string, targetProjectKey: string }>} sonar
@@ -38,6 +39,10 @@ const VALID_ROLES = ["control", "worker"];
 export const TIRION_MAX_REQUESTS_MIN = 1;
 export const TIRION_MAX_REQUESTS_MAX = 100;
 export const TIRION_REASONING_EFFORTS = Object.freeze(["low", "medium", "high"]);
+
+export const OUTAGE_SECONDS_DEFAULT = 120;
+export const OUTAGE_SECONDS_MIN = 60;
+export const OUTAGE_SECONDS_MAX = 86_400;
 
 /** Most attempts per task the database allows. */
 const MAX_ATTEMPTS_LIMIT = 2;
@@ -176,6 +181,7 @@ export function loadConfig(env = process.env, options = {}) {
     idleSleepMs: optional("IDLE_SLEEP_MS") || "30000",
     analysisPollMs: optional("ANALYSIS_POLL_MS") || "20000",
     prIntervalMs: optional("PR_INTERVAL_MS") || "60000",
+    outageSeconds: optional("OUTAGE_SECONDS") || String(OUTAGE_SECONDS_DEFAULT),
     jobId: optional("JOB_ID") || "",
     harnessDir: optional("OMEGA_HARNESS_DIR") || `.omega/${role === "worker" ? env.WORKER_ID : "control"}`,
     sonarHostUrl: optional("SONAR_HOST_URL") || "https://sonarcloud.io",
@@ -214,6 +220,11 @@ export function loadConfig(env = process.env, options = {}) {
   if (optional("TIRION_MAX_REQUESTS") !== undefined
     && !(isPositiveInt(raw.tirionMaxRequests) && maxRequests >= TIRION_MAX_REQUESTS_MIN && maxRequests <= TIRION_MAX_REQUESTS_MAX)) {
     invalid.push("TIRION_MAX_REQUESTS");
+  }
+  const outageSeconds = Number(raw.outageSeconds);
+  if (optional("OUTAGE_SECONDS") !== undefined
+    && !(isPositiveInt(raw.outageSeconds) && outageSeconds >= OUTAGE_SECONDS_MIN && outageSeconds <= OUTAGE_SECONDS_MAX)) {
+    invalid.push("OUTAGE_SECONDS");
   }
   if (!TIRION_REASONING_EFFORTS.includes(/** @type {string} */ (raw.tirionReasoningEffort))) {
     invalid.push("TIRION_REASONING_EFFORT");
@@ -270,6 +281,7 @@ export function loadConfig(env = process.env, options = {}) {
     idleSleepMs: Number(raw.idleSleepMs),
     analysisPollMs: Number(raw.analysisPollMs),
     prIntervalMs: Number(raw.prIntervalMs),
+    outageSeconds,
     jobId: raw.jobId ? String(raw.jobId) : null,
     harnessDir: /** @type {string} */ (raw.harnessDir),
     sonar: Object.freeze({

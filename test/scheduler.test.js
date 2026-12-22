@@ -82,7 +82,7 @@ describe("control/scheduler with a database", { skip }, () => {
   });
 
   beforeEach(async () => {
-    await db.pool.query("TRUNCATE jobs, workers, events, tasks, task_issues, plan_runs RESTART IDENTITY CASCADE");
+    await db.pool.query("TRUNCATE jobs, workers, events, tasks, task_issues, plan_runs, control_beat RESTART IDENTITY CASCADE");
   });
 
   /** @returns {{ log: any, lines: Array<[string, string, any]> }} */
@@ -273,6 +273,152 @@ describe("control/scheduler with a database", { skip }, () => {
     const beats = lines.filter(([, msg]) => msg === "heartbeat");
     assert.equal(beats.length, 3, "at 0, 300 s and 600 s of the fake clock");
     assert.deepEqual(beats[0][2].actions.length, 1);
+  });
+
+  describe("outages", () => {
+    /** @param {string} id */
+    async function outagesOf(id) {
+      return (await db.pool.query("SELECT worker, detail FROM events WHERE job_id = $1 AND kind = 'outage' ORDER BY id", [id])).rows;
+    }
+
+    /** @returns {Promise<Date|null>} */
+    async function beat() {
+      return (await db.pool.query("SELECT beat_at FROM control_beat")).rows[0]?.beat_at ?? null;
+    }
+
+    it("writes the beat on the first pass and records no outage", async () => {
+      const id = await newJob();
+      const { deps } = makeDeps({ now: at(1000) });
+      assert.equal(await beat(), null);
+      await runTick(deps);
+      assert.equal((await beat())?.toISOString(), at(1000).toISOString());
+      assert.deepEqual(await outagesOf(id), []);
+    });
+
+    it("records one outage event for each running job when the gap is longer than OUTAGE_SECONDS", async () => {
+      const first = await newJob();
+      const second = await newJob();
+      const stopped = await newJob({ run: false });
+      const state = { now: at(0) };
+      const { deps, lines } = makeDeps(state);
+      await runTick(deps);
+
+      state.now = at(10 * 60_000);
+      await runTick(deps);
+      for (const id of [first, second]) {
+        const events = await outagesOf(id);
+        assert.equal(events.length, 1);
+        assert.equal(events[0].worker, "control");
+        assert.deepEqual(events[0].detail, { from: at(0).toISOString(), to: at(10 * 60_000).toISOString(), seconds: 600 });
+      }
+      assert.deepEqual(await outagesOf(stopped), [], "a job that is not running has no outage");
+      assert.equal((await beat())?.toISOString(), at(10 * 60_000).toISOString());
+      assert.ok(lines.some(([level, msg]) => level === "warn" && msg === "outage"));
+
+      state.now = at(10 * 60_000 + 30_000);
+      await runTick(deps);
+      assert.equal((await outagesOf(first)).length, 1, "the next pass is on time");
+    });
+
+    it("takes a gap of exactly OUTAGE_SECONDS as no outage, and honours another limit", async () => {
+      const id = await newJob();
+      const state = { now: at(0) };
+      const { deps } = makeDeps(state);
+      await runTick(deps);
+      state.now = at(120_000);
+      await runTick(deps);
+      assert.deepEqual(await outagesOf(id), []);
+      state.now = at(120_000 + 120_001);
+      await runTick(deps);
+      assert.equal((await outagesOf(id)).length, 1);
+
+      state.now = at(120_000 + 120_001 + 599_000);
+      await runTick({ ...deps, outageSeconds: 600 });
+      assert.equal((await outagesOf(id)).length, 1, "599 s is under a limit of 600 s");
+      state.now = at(120_000 + 120_001 + 599_000 + 601_000);
+      await runTick({ ...deps, outageSeconds: 600 });
+      assert.equal((await outagesOf(id)).length, 2);
+    });
+
+    it("records an outage that crossed the window end, then stops the job as before", async () => {
+      const id = await newJob({ end: at(HOUR) });
+      const state = { now: at(30 * 60_000) };
+      const { deps } = makeDeps(state);
+      await runTick(deps);
+
+      state.now = at(3 * HOUR);
+      assert.equal((await runTick(deps))[0].action, "stopped_window_end");
+      assert.deepEqual(await status(id), { status: "stopped", stop_reason: "window_end" });
+      const kinds = (await db.pool.query("SELECT kind FROM events WHERE job_id = $1 AND kind IN ('outage', 'job_stopped') ORDER BY id", [id])).rows.map((row) => row.kind);
+      assert.deepEqual(kinds, ["outage", "job_stopped"]);
+      assert.equal((await outagesOf(id))[0].detail.seconds, 9000);
+    });
+
+    it("does not take a long pass for an outage", async () => {
+      const id = await newJob();
+      const state = { now: at(0) };
+      const { deps } = makeDeps(state);
+      // The Planner takes ten minutes: the pass ends at minute 10, and the next one starts 30 s later.
+      const slow = { ...deps, planJob: async () => {
+        state.now = at(10 * 60_000);
+        return /** @type {any} */ ({});
+      } };
+      await runTick(slow);
+      state.now = at(10 * 60_000 + 30_000);
+      await runTick(slow);
+      assert.deepEqual(await outagesOf(id), []);
+    });
+
+    /** @param {import("pg").Pool} pool @param {{ armed: boolean }} gate */
+    function failingBeat(pool, gate) {
+      return {
+        query: async (/** @type {string} */ text, /** @type {any[]} */ values) => {
+          if (gate.armed && text.includes("INSERT INTO control_beat")) {
+            gate.armed = false;
+            throw new Error("db hiccup");
+          }
+          return pool.query(text, values);
+        }
+      };
+    }
+
+    it("keeps the old beat when the check fails, and the next pass records the outage once", async () => {
+      const id = await newJob();
+      const state = { now: at(0) };
+      const gate = { armed: false };
+      const { deps, lines } = makeDeps(state);
+      const flaky = { ...deps, db: failingBeat(db.pool, gate) };
+      await runTick(flaky);
+
+      state.now = at(10 * 60_000);
+      gate.armed = true;
+      await runTick(flaky);
+      assert.ok(lines.some(([level, msg]) => level === "error" && msg.startsWith("outage check failed")));
+      assert.equal((await beat())?.toISOString(), at(0).toISOString(), "the beat did not move");
+      assert.equal((await outagesOf(id)).length, 1);
+
+      state.now = at(10 * 60_000 + 30_000);
+      await runTick(flaky);
+      assert.equal((await outagesOf(id)).length, 1, "the same outage is not recorded twice");
+      assert.equal((await beat())?.toISOString(), at(10 * 60_000 + 30_000).toISOString());
+    });
+
+    it("logs a failing end-of-pass beat and carries on", async () => {
+      await newJob();
+      const state = { now: at(0) };
+      const gate = { armed: false };
+      const { deps, lines } = makeDeps(state);
+      const flaky = {
+        ...deps,
+        db: failingBeat(db.pool, gate),
+        planJob: async () => {
+          gate.armed = true; // the next beat write, at the end of the pass, fails
+          return /** @type {any} */ ({});
+        }
+      };
+      await runTick(flaky);
+      assert.ok(lines.some(([level, msg]) => level === "error" && msg === "control beat failed"));
+    });
   });
 
   it("runs as the control process: plans through the Omega agent, then stops on the signal", async () => {

@@ -137,6 +137,8 @@ describe("control/reporter countTokenUse and the Token use section", () => {
       needsHuman: [],
       recovery: { takeovers: 0, restarts: 0, chaosKills: 0, fenced: 0 },
       quotaPauses: { count: 0, minutes: 0 },
+      outages: { list: [], totalSeconds: 0 },
+      unattended: { from: WINDOW_START, to: WINDOW_END, seconds: 28_800 },
       tirion: { runs: tokenUse.runs, tokens: tokenUse.totalTokens, costUsd: tokenUse.costUsd, byModel: {}, fallbacks: 0 },
       tokenUse,
       duplicateWork: 0
@@ -305,6 +307,55 @@ function suite(databaseUrl) {
       assert.match(text, /No issues were stored for this job\./);
       assert.match(text, /- Stop reason: none recorded/);
       assert.match(text, /Duplicate work after restarts: 0/);
+    });
+
+    it("reports outages, total downtime and the longest unattended stretch, and shows outages in the timeline in time order", async () => {
+      const job = await createJob(db.pool, { repo: "owner/async", windowStart: WINDOW_START, windowEnd: WINDOW_END, budgetUsd: 5, answers: {} });
+      const add = (/** @type {string} */ kind, /** @type {Record<string, any>} */ detail, /** @type {string} */ at) =>
+        db.pool.query("INSERT INTO events (job_id, worker, kind, detail, at) VALUES ($1, 'control', $2, $3::jsonb, $4)", [job.id, kind, JSON.stringify(detail), at]);
+      await add("job_start", {}, "2026-12-20T17:30:00Z");
+      // Written later than the event after it, as the control process writes it after the gap.
+      await add("outage", { from: "2026-12-20T19:00:00Z", to: "2026-12-20T19:30:00Z", seconds: 1800 }, "2026-12-20T19:30:05Z");
+      await add("plan", {}, "2026-12-20T19:30:02Z");
+      await add("outage", { from: "2026-12-20T22:00:00Z", to: "2026-12-20T22:15:00Z", seconds: 900 }, "2026-12-20T22:15:05Z");
+      await setJobStatus(db.pool, job.id, "stopped", "window_end");
+      const data = await collectReport(db.pool, job.id);
+      assert.equal(data.outages.list.length, 2);
+      assert.equal(data.outages.totalSeconds, 2700);
+      // 17:30 to 19:00 is 90 min, 19:30 to 22:00 is 150 min, 22:15 to 01:30 is 195 min.
+      assert.equal(data.unattended.seconds, 195 * 60);
+      const text = renderReport(data);
+      for (const expected of [
+        "## Outages",
+        "- 2026-12-20 19:00:00Z / 2026-12-21 00:30:00 IST to 2026-12-20 19:30:00Z / 2026-12-21 01:00:00 IST: 30 minutes",
+        "- 2026-12-20 22:00:00Z / 2026-12-21 03:30:00 IST to 2026-12-20 22:15:00Z / 2026-12-21 03:45:00 IST: 15 minutes",
+        "Total downtime: 45 minutes (2 outages)",
+        "## Longest unattended stretch",
+        "- 3 h 15 min (195 minutes), from 2026-12-20 22:15:00Z"
+      ]) {
+        assert.ok(text.includes(expected), `missing: ${expected}`);
+      }
+      const lines = renderTimeline(data.events, data.job).split("\n").filter((line) => line.startsWith("- "));
+      const kinds = lines.map((line) => line.split(" | ")[2].split(" ")[0]);
+      assert.deepEqual(kinds, ["job_start", "plan", "outage", "outage"], "time order, not insertion order");
+      assert.ok(lines[2].includes('"seconds":1800'));
+    });
+
+    it("says None and counts the whole run as unattended when a job had no outage", async () => {
+      const quiet = await createJob(db.pool, { repo: "owner/async", windowStart: WINDOW_START, windowEnd: WINDOW_END, budgetUsd: 5, answers: {} });
+      const data = await collectReport(db.pool, quiet.id);
+      assert.deepEqual(data.outages, { list: [], totalSeconds: 0 });
+      const text = renderReport(data);
+      assert.match(text, /## Outages\nNone\.\n\nTotal downtime: 0 minutes \(0 outages\)/);
+      assert.match(text, /- 8 h 0 min \(480 minutes\)/);
+    });
+
+    it("ends the run at the stop time and starts it at the job start when they fall inside the window", async () => {
+      const job = await createJob(db.pool, { repo: "owner/async", windowStart: WINDOW_START, windowEnd: WINDOW_END, budgetUsd: 5, answers: {} });
+      for (const [kind, at] of [["job_start", "2026-12-20T18:00:00Z"], ["job_stopped", "2026-12-20T20:00:00Z"]]) {
+        await db.pool.query("INSERT INTO events (job_id, kind, at) VALUES ($1, $2, $3)", [job.id, kind, at]);
+      }
+      assert.equal((await collectReport(db.pool, job.id)).unattended.seconds, 2 * 3600);
     });
 
     it("rejects an unknown job", async () => {

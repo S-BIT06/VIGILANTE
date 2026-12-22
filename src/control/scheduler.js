@@ -4,9 +4,24 @@ import { pathToFileURL } from "node:url";
 import { defineHarness } from "@future-agi/omega-sdk";
 import { defineSchedulerAgent } from "../agents/schedulerAgent.js";
 import { sandboxFor } from "../sandbox/workspaceOnlyProvider.js";
-import { loadConfig } from "../shared/config.js";
+import { OUTAGE_SECONDS_DEFAULT, loadConfig } from "../shared/config.js";
 import { runReporterAgent } from "../agents/reporterAgent.js";
-import { claimPlanRun, claimReportRun, createPool, databaseNow, jobSpend, listJobsNeedingReport, listRunningJobs, recordEvent, releasePlanRun, releaseReportRun, stopJob } from "../shared/db.js";
+import {
+  claimPlanRun,
+  claimReportRun,
+  createPool,
+  databaseNow,
+  getControlBeat,
+  jobSpend,
+  listJobsNeedingReport,
+  listRunningJobs,
+  recordEvent,
+  recordOutage,
+  releasePlanRun,
+  releaseReportRun,
+  setControlBeat,
+  stopJob
+} from "../shared/db.js";
 import { createLogger } from "../shared/logger.js";
 import { redact } from "../shared/redact.js";
 import { createSonarClient } from "../shared/sonar.js";
@@ -19,6 +34,7 @@ import { loadRules } from "./rules.js";
  * The control process (docs/ARCHITECTURE.md sections 3, 4 and 6). For every running job it
  *  - runs the Planner when the job starts and then once per hour inside the window,
  *  - stops the job at the end of its window ('window_end') and when the budget is spent ('budget'),
+ *  - records an 'outage' event for every running job when the machine was away for longer than OUTAGE_SECONDS,
  *  - logs a heartbeat line every 5 minutes.
  * Everything it needs to carry on after a restart is in PostgreSQL: the job row, and one plan_runs
  * row per job and hour, which is also what keeps a double wake-up from planning twice.
@@ -38,6 +54,7 @@ const HOUR_MS = 3_600_000;
  * @property {() => Promise<Date>} now The database's clock unless a test says otherwise.
  * @property {(job: import("../shared/db.js").JobRow) => Promise<import("./planner.js").PlanCounts>} planJob
  * @property {(job: import("../shared/db.js").JobRow) => Promise<unknown>} [reportJob] Writes the report of an ended job. Without it no reports are written.
+ * @property {number} [outageSeconds] A gap between two passes of more than this many seconds is an outage. Default OUTAGE_SECONDS_DEFAULT.
  * @property {Log} log
  */
 
@@ -137,15 +154,65 @@ export async function reportEndedJobs(deps) {
 }
 
 /**
+ * Compares the last beat with this pass. A gap longer than `outageSeconds` means the whole machine was
+ * away: one 'outage' event is recorded for each running job, with the database times of the gap. Only
+ * then is the beat moved on, so a pass that fails half way records the rest on the next one (an
+ * outage is never recorded twice). The window check of the pass that follows still stops a job whose
+ * window ended during the outage.
+ * @param {SchedulerDeps} deps
+ * @param {import("../shared/db.js").JobRow[]} jobs The running jobs.
+ * @param {Date} now
+ * @returns {Promise<number>} How many outage events this pass wrote.
+ */
+export async function recordOutages(deps, jobs, now) {
+  const { db, log } = deps;
+  const previous = await getControlBeat(db);
+  let written = 0;
+  if (previous && now.getTime() - previous.getTime() > (deps.outageSeconds ?? OUTAGE_SECONDS_DEFAULT) * 1000) {
+    const seconds = Math.round((now.getTime() - previous.getTime()) / 1000);
+    for (const job of jobs) {
+      const added = await recordOutage(db, { jobId: job.id, from: previous, to: now, seconds });
+      if (added) written += 1;
+      log.warn("outage", { jobId: job.id, from: previous.toISOString(), to: now.toISOString(), seconds });
+    }
+  }
+  await setControlBeat(db, now);
+  return written;
+}
+
+/**
+ * Marks the end of a pass, so a long pass (a slow Planner run, a report) is not taken for an outage
+ * by the next one. A failure is logged: the worst case is a missing beat, and the next pass writes it.
+ * @param {SchedulerDeps} deps
+ * @returns {Promise<void>}
+ */
+async function beatAtEnd(deps) {
+  try {
+    await setControlBeat(deps.db, await deps.now());
+  } catch (error) {
+    deps.log.error("control beat failed", { err: error });
+  }
+}
+
+/**
  * One pass over every running job, then the reports of ended jobs. A failure for one job is logged
- * and does not stop the others.
+ * and does not stop the others. The pass starts by checking for an outage and ends by writing the beat.
  * @param {SchedulerDeps} deps
  * @returns {Promise<Array<{ jobId: string, action: TickAction|"error" }>>}
  */
 export async function runTick(deps) {
   const now = await deps.now();
   const results = [];
-  for (const job of await listRunningJobs(deps.db)) {
+  const jobs = await listRunningJobs(deps.db);
+  let outageChecked = true;
+  try {
+    await recordOutages(deps, jobs, now);
+  } catch (error) {
+    // The beat stays where it was, so the next pass sees the same gap and records it.
+    outageChecked = false;
+    deps.log.error("outage check failed; will try again", { err: error });
+  }
+  for (const job of jobs) {
     try {
       results.push({ jobId: job.id, action: await tickJob(deps, job, now) });
     } catch (error) {
@@ -158,6 +225,7 @@ export async function runTick(deps) {
   } catch (error) {
     deps.log.error("reporting failed", { err: error });
   }
+  if (outageChecked) await beatAtEnd(deps);
   return results;
 }
 
@@ -267,6 +335,7 @@ export async function main(env = process.env, options = {}) {
       const deps = {
         db: pool,
         now: options.now ? async () => /** @type {() => Date} */ (options.now)() : () => databaseNow(pool),
+        outageSeconds: config.outageSeconds,
         planJob: await plannerFor(config, pool, options.fetch),
         reportJob: (/** @type {import("../shared/db.js").JobRow} */ job) =>
           runReporterAgent(harness, {
