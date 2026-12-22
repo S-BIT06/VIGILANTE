@@ -21,7 +21,43 @@ Operate a job with `npm run status -- <job>` and `npm run stop -- <job>`.
 
 ## Architecture
 
-Control and workers share one PostgreSQL database and nothing else. The `tasks` row is the source of truth; a worker's disk never is. Agents: Pre-scan, Planner, Executor, Verifier and Reporter. Only the Executor uses an AI model (through Tirion); the Reporter can add one optional summary call. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, the schema and the failure table.
+```
+ You (laptop)        npm run submit / start / status / stop / report
+                                  │
+ ┌──────────────────────── VM 1 ──┴──────────────────────────────┐
+ │  CONTROL (Omega agent processes, no AI model)                 │
+ │    Pre-scan ─▶ Planner (start + hourly) ─▶ Reporter (morning) │
+ │                                                               │
+ │  PostgreSQL: jobs, tasks (claims, tickets, leases), events,   │
+ │              Omega workflow checkpoints, tool journal         │
+ │                                                               │
+ │  WORKER B                                                     │
+ └───────────────────────────────────────────────────────────────┘
+ ┌──────────────────────── VM 2 ─────────────────────────────────┐
+ │  WORKER A   (the demo switches this machine off)              │
+ └───────────────────────────────────────────────────────────────┘
+   each worker, per task, as one Omega workflow (run id task-<id>):
+
+     route ─▶ fix ─────────▶ verify ─────────────────▶ open_pr ─▶ done
+               Tirion          tests + SonarQube gate    draft PR,
+               edits 1 file    issue gone, no new ones   label sharik-task-<id>
+               ▲                 │
+               └── repair (1x) ──┘
+                                  │
+        GitHub fork of caolan/async (one branch + PR per task)
+        SonarQube Cloud (analysis of the exact pushed commit)
+```
+
+Control and workers share one PostgreSQL database and nothing else. The `tasks` row is the source of truth; a worker's disk never is. Only the fix step uses an AI model (through Tirion); the Reporter can add one optional summary call. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, the schema and the failure table.
+
+### Where Omega is used
+
+| Omega piece (1.4.2) | What it does here | Code |
+|---|---|---|
+| `defineHarness` + `defineAgentProcess` | Pre-scan, Planner, control scheduler, Reporter and each worker run as governed agent processes with a stated duty and scopes | `src/agents/`, `src/worker/main.js` |
+| `defineWorkflow` + `AgentWorkflowRunner` | The per-task pipeline route → fix → verify → open_pr, with a repair loop edge | `src/worker/taskWorkflow.js` |
+| `PostgresWorkflowRunStore` | Saves a checkpoint after every step, so a worker on another machine resumes the same run | `src/worker/checkpoints.js` |
+| Durable tool journal | A step that finished is replayed from the journal, not run again | `src/worker/toolJournal.js` |
 
 ```
 src/agents/    Omega agent definitions (scheduler, planner, pre-scan, reporter)
@@ -72,6 +108,7 @@ The Verifier waits for a SonarQube Cloud analysis of the exact pushed commit, so
 - Execution is at-least-once. Fenced writes and PR lookup by label prevent duplicate outcomes. The morning report counts any duplicate work that still happened ("Duplicate work after restarts").
 - "Verified fixed" means SonarQube no longer reports the issue on the fix branch. The count on `main` only drops after humans merge.
 - Omega can't run commands on plain Windows, so the workers run on Linux.
+- This repository uses git's SHA-256 object format. GitHub's `actions/checkout` and the SonarQube scanner's git library cannot read it, so CI clones with plain `git` and the scan runs without git (SCM) data. The target fork is a normal SHA-1 repository and is not affected.
 
 ## Results
 
@@ -81,7 +118,7 @@ The Verifier waits for a SonarQube Cloud analysis of the exact pushed commit, so
 
 All application code in this repository was written by **Tirion** (the Sonar Tirion CLI) in headless sessions, which are listed in [docs/build-log.md](docs/build-log.md). **Claude Code** (Anthropic) was used to write the architecture and the Tirion prompts, to drive the Tirion sessions, and to review and test their output. It did not write application code. The prompts are in [docs/prompts/](docs/prompts/).
 
-Models used inside Tirion: Gemini Flash Lite (Prompt 1) and Claude Sonnet 5.5 through Tirion's `claude_code` provider (Prompts 2–7).
+Models used inside Tirion: Gemini Flash Lite (Prompt 1) and Claude Sonnet 5.5 through Tirion's `claude_code` provider (Prompts 2–8). Prompt 8 was a cross-check of the whole build; its fixes are listed in the build log.
 
 Stack: JavaScript (ESM, JSDoc with `// @ts-check`) on Node.js 22.18+, Omega 1.4.2 (`@future-agi/omega-core`, `-sdk` and `-memory`), PostgreSQL via `pg`, GitHub via `gh`, SonarQube Cloud, `node:test`.
 
