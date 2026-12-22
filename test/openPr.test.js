@@ -194,6 +194,19 @@ describe("worker/openPr helpers", () => {
     });
     assert.equal(body, "{issues} / ");
   });
+
+  it("renderPrBody links issues quickly even when the host URL ends in a very long run of slashes", () => {
+    const made = makeDeps();
+    const deps = { ...made.deps, sonarHostUrl: `https://sonarcloud.io${"/".repeat(50_000)}` };
+    const started = Date.now();
+    const body = renderPrBody({ template: "{issues}", deps, task: TASK, issues: ISSUES.slice(0, 1), attempt: 1, stat: { added: 0, deleted: 0 } });
+    assert.ok(Date.now() - started < 1000);
+    assert.ok(body.includes("https://sonarcloud.io/project/issues?id="));
+  });
+
+  it("pickPrToKeep does not throw on a single PR", () => {
+    assert.equal(pickPrToKeep([pr(9, "x")]).number, 9);
+  });
 });
 
 describe("worker/openPr createOpenPrDeps", () => {

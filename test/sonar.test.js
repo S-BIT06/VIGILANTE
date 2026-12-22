@@ -5,7 +5,8 @@ import {
   SonarError,
   createSonarClient,
   toBareRuleKey,
-  toSonarRuleKey
+  toSonarRuleKey,
+  trimTrailingSlashes
 } from "../src/shared/sonar.js";
 import { createFakeFetch, json, pagedIssues, readFixture } from "./support/fakeSonar.js";
 
@@ -311,6 +312,16 @@ describe("shared/sonar pre-scan questions", () => {
     assert.equal(found.calls[0].url.searchParams.get("organization"), "my-org");
     assert.equal(await makeClient(answering(404).fetch).client.projectExists("proj"), false);
     await assert.rejects(makeClient(answering(403).fetch).client.projectExists("proj"), /403/);
+  });
+
+  it("trimTrailingSlashes drops only trailing slashes and is fast on a long run", () => {
+    assert.equal(trimTrailingSlashes("https://h.test///"), "https://h.test");
+    assert.equal(trimTrailingSlashes("https://h.test/a/b"), "https://h.test/a/b");
+    assert.equal(trimTrailingSlashes("///"), "");
+    const started = Date.now();
+    assert.equal(trimTrailingSlashes("/".repeat(50_000) + "x" + "/".repeat(50_000)), "/".repeat(50_000) + "x");
+    assert.equal(trimTrailingSlashes("/".repeat(50_000) + "x"), "/".repeat(50_000) + "x");
+    assert.ok(Date.now() - started < 1000);
   });
 
 });

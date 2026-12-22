@@ -1,5 +1,7 @@
 // @ts-check
 import { execFile, spawn } from "node:child_process";
+import { accessSync, constants } from "node:fs";
+import path from "node:path";
 import { promisify } from "node:util";
 import { redact } from "../shared/redact.js";
 
@@ -219,6 +221,28 @@ function describeFailure(summary, stderr, kind) {
 }
 
 /**
+ * Resolves a program name to an absolute path once, so the spawn does not search PATH again.
+ * A name with a slash is made absolute; a name not found stays as given and fails to start.
+ * @param {string} command
+ * @param {NodeJS.ProcessEnv} env
+ * @returns {string}
+ */
+export function resolveCommand(command, env) {
+  if (command.includes("/")) return path.resolve(command);
+  for (const dir of (env.PATH ?? "").split(path.delimiter)) {
+    if (!path.isAbsolute(dir)) continue;
+    const candidate = path.join(dir, command);
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // Not here; try the next directory.
+    }
+  }
+  return command;
+}
+
+/**
  * Starts Tirion in its own process group, waits for it, and kills the whole group if it runs
  * longer than timeoutSec (SIGTERM first, SIGKILL after killGraceMs). Never rejects: a program
  * that cannot start is reported as kind "error".
@@ -235,7 +259,7 @@ export function runTirion({ promptPath, cwd, timeoutSec, accessArgs = [], env = 
     /** @type {NodeJS.Timeout|undefined} */
     let killTimer;
 
-    const child = spawn(command, args, { cwd, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(resolveCommand(command, env), args, { cwd, env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
     const timeoutTimer = setTimeout(() => {
       timedOut = true;
       signalGroup(child.pid, "SIGTERM");

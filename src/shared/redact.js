@@ -15,11 +15,57 @@ export const LEAK_PATTERNS = {
  */
 export const TOKEN_PATTERNS = {
   ...LEAK_PATTERNS,
-  bearerToken: /\bbearer\s+[a-zA-Z0-9\-._~+/=]{16,}/gi,
-  // The user part may be empty (redis://:pass@host) but never holds `/`, quotes or whitespace;
-  // the password never holds quotes or whitespace. This keeps a match inside one JSON string.
-  credentials: /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)([^:\s@/"']*):([^@\s"']+)@/g
+  bearerToken: /\bbearer\s+[a-zA-Z0-9\-._~+/=]{16,}/gi
 };
+
+const SCHEME_CHAR = /[a-zA-Z0-9+.-]/;
+const SCHEME_START = /[a-zA-Z]/;
+/** Ends the user part: `:` starts the password, the rest cannot be in a URL credential. */
+const USER_STOP = /[:\s@/"']/;
+/** Ends the password: `@` closes it, the rest cannot be in a URL credential. */
+const PASSWORD_STOP = /[@\s"']/;
+
+/**
+ * Masks scheme://user:pass@host credentials in one linear scan (a single regex backtracks badly).
+ * The user part may be empty (redis://:pass@host) but never holds `/`, quotes or whitespace;
+ * the password never holds quotes or whitespace. This keeps a match inside one JSON string.
+ * @param {string} text
+ * @returns {string}
+ */
+function redactUrlCredentials(text) {
+  let out = "";
+  let copied = 0;
+  let from = 0;
+  // The password scan from one start ends where every later start in it would end.
+  let scannedFrom = -1;
+  let scannedStop = -1;
+  for (;;) {
+    const sep = text.indexOf("://", from);
+    if (sep < 0) break;
+    from = sep + 1;
+    let start = sep;
+    while (start > 0 && SCHEME_CHAR.test(text[start - 1])) start--;
+    while (start < sep && !SCHEME_START.test(text[start])) start++;
+    if (start === sep) continue;
+    let colon = sep + 3;
+    while (colon < text.length && !USER_STOP.test(text[colon])) colon++;
+    if (text[colon] !== ":") continue;
+    let stop;
+    if (scannedFrom >= 0 && colon + 1 >= scannedFrom && colon + 1 <= scannedStop) {
+      stop = scannedStop;
+    } else {
+      stop = colon + 1;
+      while (stop < text.length && !PASSWORD_STOP.test(text[stop])) stop++;
+      scannedFrom = colon + 1;
+      scannedStop = stop;
+    }
+    if (text[stop] !== "@" || stop === colon + 1) continue;
+    out += `${text.slice(copied, sep + 3)}[REDACTED]:[REDACTED]@`;
+    copied = stop + 1;
+    from = copied;
+  }
+  return copied === 0 ? text : out + text.slice(copied);
+}
 
 /**
  * Checks text for leak secret matches against high-confidence leak patterns and returns the name of the first matching pattern or null.
@@ -77,7 +123,7 @@ export function redact(text, secrets = []) {
   result = result.replace(new RegExp(TOKEN_PATTERNS.discordWebhook.source, TOKEN_PATTERNS.discordWebhook.flags), "https://discord.com/api/webhooks/[REDACTED]");
 
   // 7. scheme://user:pass@host credentials
-  result = result.replace(new RegExp(TOKEN_PATTERNS.credentials.source, TOKEN_PATTERNS.credentials.flags), "$1[REDACTED]:[REDACTED]@");
+  result = redactUrlCredentials(result);
 
   return result;
 }

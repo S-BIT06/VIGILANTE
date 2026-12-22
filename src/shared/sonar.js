@@ -45,6 +45,17 @@ export const BASE_DELAY_MS = 1000;
 const MAX_RESULTS = 10_000;
 
 /**
+ * Drops trailing slashes with a scan, since a regex such as /\/+$/ backtracks badly on long runs.
+ * @param {string} url
+ * @returns {string}
+ */
+export function trimTrailingSlashes(url) {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === "/") end--;
+  return url.slice(0, end);
+}
+
+/**
  * @param {string} rule A bare key ("S3504") or a full key ("javascript:S3504").
  * @returns {string} The full key.
  */
@@ -120,7 +131,7 @@ export function createSonarClient({
   fetch: fetchImpl = globalThis.fetch,
   sleep = realSleep
 }) {
-  const baseUrl = hostUrl.replace(/\/+$/, "");
+  const baseUrl = trimTrailingSlashes(hostUrl);
   /** @type {Map<string, Promise<{ name: string }>>} */
   const ruleCache = new Map();
 
@@ -205,7 +216,7 @@ export function createSonarClient({
   function getRule(key) {
     const ruleKey = toSonarRuleKey(key);
     const cached = ruleCache.get(ruleKey);
-    if (cached) return cached;
+    if (cached !== undefined) return cached;
     const lookup = get("/api/rules/show", { key: ruleKey, organization }).then((body) => ({ name: body.rule.name }));
     ruleCache.set(ruleKey, lookup);
     // A failed lookup must not stay cached, or every later call would fail the same way.

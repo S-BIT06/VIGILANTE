@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fencedUpdate, recordEvent } from "../shared/db.js";
 import { createGithub, labelFor } from "../shared/github.js";
+import { trimTrailingSlashes } from "../shared/sonar.js";
 import { runGit } from "./git.js";
 import { DEFAULT_BASE_REF } from "./worktree.js";
 
@@ -71,11 +72,11 @@ export function ticketOfBranch(headRefName) {
  * @returns {PullRequest}
  */
 export function pickPrToKeep(prs) {
-  return prs.reduce((best, pr) => {
+  return prs.slice(1).reduce((best, pr) => {
     const byTicket = ticketOfBranch(pr.headRefName) - ticketOfBranch(best.headRefName);
     if (byTicket !== 0) return byTicket > 0 ? pr : best;
     return pr.number > best.number ? pr : best;
-  });
+  }, prs[0]);
 }
 
 /**
@@ -84,7 +85,7 @@ export function pickPrToKeep(prs) {
  * @returns {string} One bullet of the PR body, with a link to the issue in SonarQube.
  */
 function issueLine(deps, issue) {
-  const host = deps.sonarHostUrl.replace(/\/+$/, "");
+  const host = trimTrailingSlashes(deps.sonarHostUrl);
   const link = `${host}/project/issues?id=${encodeURIComponent(deps.projectKey)}&open=${encodeURIComponent(issue.issue_key)}`;
   return `- ${issue.rule} ${issue.rule_name} (line ${issue.line}) — ${link}`;
 }

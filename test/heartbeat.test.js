@@ -108,8 +108,12 @@ describe("worker/heartbeat", () => {
 
   it("does not keep the process alive", () => {
     const { beat } = fakeBeat([true]);
-    const heartbeat = startHeartbeat({ taskId: "7", ticket: "70", intervalMs: 60_000, beat, onFenced: () => {} });
+    const beats = /** @type {unknown[]} */ ([]);
+    const heartbeat = startHeartbeat({ taskId: "7", ticket: "70", intervalMs: 60_000, beat: async (args) => (beats.push(args), true), onFenced: () => assert.fail("not fenced") });
     heartbeat.stop();
+    heartbeat.stop();
+    assert.equal(beats.length, 0);
+    assert.equal(heartbeat.isFenced(), false);
   });
 });
 

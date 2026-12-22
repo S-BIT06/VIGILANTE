@@ -298,7 +298,7 @@ function tasksSection({ tasksByStatus, tasks }) {
 function issuesSection({ rules, issueTotals }) {
   const { found, verifiedFixed, deferred } = issueTotals;
   const rows = Object.keys(rules)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .map((rule) => [rule, String(rules[rule].found), String(rules[rule].verifiedFixed), String(rules[rule].deferred)]);
   return [
     "## Issues",

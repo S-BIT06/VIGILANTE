@@ -124,4 +124,26 @@ describe("shared/redact", () => {
     const redacted = redact(text, secrets);
     assert.equal(redacted, "Using secret [REDACTED], key [REDACTED], and short ab.");
   });
+
+  it("masks a credential that follows a very long run of scheme characters", () => {
+    const text = `${"a".repeat(50_000)}://user:hunter2@host/db`;
+    assert.equal(redact(text), `${"a".repeat(50_000)}://[REDACTED]:[REDACTED]@host/db`);
+  });
+
+  it("finishes fast on long adversarial inputs for the URL credential scan", () => {
+    const inputs = [
+      "1".repeat(50_000) + "://",
+      "http://" + "u".repeat(50_000),
+      "http://u:" + "p".repeat(50_000),
+      "http://" + ":".repeat(50_000),
+      "x://u:".repeat(8_000),
+      "x://:".repeat(10_000),
+      "://".repeat(17_000)
+    ];
+    for (const input of inputs) {
+      const started = Date.now();
+      assert.equal(redact(input), input);
+      assert.ok(Date.now() - started < 1000, `slow on input starting ${input.slice(0, 12)}`);
+    }
+  });
 });

@@ -346,6 +346,8 @@ if (databaseUrl) {
   describe("control/reporter with a database", () => suite(databaseUrl));
 } else {
   describe("control/reporter with a database", { skip: "DATABASE_URL is not set: reporter tests need a real PostgreSQL" }, () => {
-    it("needs PostgreSQL", () => {});
+    it("needs PostgreSQL", () => {
+      assert.equal(databaseUrl, undefined);
+    });
   });
 }
