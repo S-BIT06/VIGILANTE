@@ -1,0 +1,26 @@
+# The control process: Planner every hour, window and budget checks, morning report.
+# Paths assume the repository is cloned to /opt/sharik-layla and a system user "sharik" owns it
+# (see README.md in this folder). Change both in this file if yours differ.
+[Unit]
+Description=SHARIK-LAYLA control (Planner, window and budget, report)
+After=network-online.target
+Wants=network-online.target
+# Never give up restarting: a crash loop is visible in the log, a dead night is not recoverable.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=sharik
+Group=sharik
+WorkingDirectory=/opt/sharik-layla
+EnvironmentFile=/opt/sharik-layla/.env
+ExecStart=/usr/bin/npm run control
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=70
+StandardOutput=append:/opt/sharik-layla/runs/systemd-sharik-control.log
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+Decision model
+
+The optional Decision model makes quick, bounded choices such as routing, work depth, progress and recovery checks, permissions, memory selection, tool discovery, and Help retrieval. It does not write the main answer or execute tools. Only approved features use the selected model; other choices keep using their usual rules or Utility model. Open Models > Decision model to select it and see which features are enabled.
+
+Resources:  External documentation

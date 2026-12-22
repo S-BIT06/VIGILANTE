@@ -1,0 +1,38 @@
+{
+  "name": "sharik-layla",
+  "version": "0.1.0",
+  "description": "Omega agent team for the Night Shift Hackathon: hand off dev tasks overnight.",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "greeter": "node --env-file-if-exists=.env src/index.js",
+    "submit": "node --env-file-if-exists=.env src/control/prescan.js",
+    "start": "node --env-file-if-exists=.env src/control/jobCli.js start",
+    "stop": "node --env-file-if-exists=.env src/control/jobCli.js stop",
+    "status": "node --env-file-if-exists=.env src/control/jobCli.js status",
+    "control": "node --env-file-if-exists=.env src/control/scheduler.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "precoverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
+    "coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.js\"",
+    "lint:secrets": "node scripts/lint-secrets.js",
+    "plan": "node --env-file-if-exists=.env src/control/planCli.js",
+    "report": "node --env-file-if-exists=.env src/control/reportCli.js",
+    "doctor": "bash scripts/doctor.sh",
+    "execute-one": "node --env-file-if-exists=.env src/worker/executeOneCli.js",
+    "verify-one": "node --env-file-if-exists=.env src/worker/verifyOneCli.js",
+    "worker": "node --env-file-if-exists=.env src/worker/main.js",
+    "migrate": "node --env-file-if-exists=.env src/shared/migrate.js",
+    "test:claims-stress": "node --env-file-if-exists=.env scripts/claims-stress.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@future-agi/omega-core": "1.4.2",
+    "@future-agi/omega-memory": "1.4.2",
+    "@future-agi/omega-sdk": "1.4.2",
+    "pg": "^8.23.1"
+  }
+}

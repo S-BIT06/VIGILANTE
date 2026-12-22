@@ -1,0 +1,61 @@
+# Copy this file to .github/workflows/sonar.yml in the target fork (see README.md).
+#
+# It runs the tests and a SonarQube Cloud scan for every fix branch the workers push, and for
+# pull requests. The Verifier waits for the analysis of the exact commit it pushed.
+#
+# Tests run with `npx mocha`. Never use `npm test` here: in caolan/async it runs eslint --fix.
+name: SonarQube
+
+on:
+  push:
+    branches:
+      - "fix/**"
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  sonar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          # SonarQube needs the full history to blame lines and find the reference branch.
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the tests
+        run: npx mocha
+
+      # The scans run even when a test fails (!cancelled()): that is on purpose. The Verifier runs the
+      # tests itself and needs an analysis of the commit either way.
+      # A push to a fix branch is analysed as that branch. The revision is the pushed commit, which
+      # is what the Verifier looks for in project_analyses/search.
+      - name: SonarQube scan (branch)
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.branch.name=${{ github.ref_name }}
+            -Dsonar.scm.revision=${{ github.sha }}
+
+      # A pull request is analysed as a pull request. The scanner reads the PR number and the
+      # branches from the GitHub environment, and it rejects sonar.branch.name here.
+      - name: SonarQube scan (pull request)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

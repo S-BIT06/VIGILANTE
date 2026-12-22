@@ -1,0 +1,41 @@
+{
+    "rule": {
+        "key": "javascript:S3504",
+        "repo": "javascript",
+        "name": "Variables should be declared with \"let\" or \"const\"",
+        "createdAt": "2016-02-19T08:10:48+0000",
+        "severity": "CRITICAL",
+        "status": "READY",
+        "isTemplate": false,
+        "sysTags": [
+            "bad-practice",
+            "editable-source",
+            "es2015"
+        ],
+        "lang": "js",
+        "langName": "JavaScript",
+        "params": [],
+        "defaultDebtRemFnType": "CONSTANT_ISSUE",
+        "defaultDebtRemFnOffset": "5min",
+        "debtRemFnType": "CONSTANT_ISSUE",
+        "debtRemFnOffset": "5min",
+        "type": "CODE_SMELL",
+        "defaultRemFnType": "CONSTANT_ISSUE",
+        "defaultRemFnBaseEffort": "5min",
+        "remFnType": "CONSTANT_ISSUE",
+        "remFnBaseEffort": "5min",
+        "scope": "MAIN",
+        "isExternal": false,
+        "cleanCodeAttribute": "CLEAR",
+        "cleanCodeAttributeCategory": "INTENTIONAL",
+        "impacts": [
+            {
+                "softwareQuality": "MAINTAINABILITY",
+                "severity": "HIGH"
+            }
+        ],
+        "securityStandards": [],
+        "requiredEntitlements": []
+    },
+    "actives": []
+}

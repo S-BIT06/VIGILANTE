@@ -1,0 +1,114 @@
+configuration and source precedence
+
+The Tirion configuration merges built-in defaults, user settings, workspace tirion-settings.toml, per-repo user settings, environment variables, and CLI flags. tirion config dump prints the effective merged configuration with sensitive values redacted, and tirion doctor validates the configuration along with provider credential, session-store, and sandbox checks. The optional Decision model, chosen on its page under Models or under [decision_model] in User settings, sends quick decisions such as routing to one decision model instead of Utility; the page checks its connection automatically while it is on, with a small request a provider that bills requests charges for.
+
+Relevant redacted config dump output:
+  [session]
+  mode = "build"
+  prevent_idle_sleep = true
+  auto_title = true
+  prompt_suggestions = false
+  suggest_plan = true
+  follow_pull_requests = true
+  tool_calls_window = false
+  retention_days = 30
+  max_entry_bytes = 131072
+  log_target_bytes = 52428800
+
+  [permissions]
+  access = "auto"
+  full_access_available = false
+  tries_before_asking = 3
+  session_messages = "all"
+
+  [telemetry]
+  enabled = true
+  endpoint = "https://events.sonardata.io/asc"
+
+  [feedback]
+  uploads_enabled = true
+
+  [redaction]
+  enabled = true
+  reveal_prompting = "when_needed"
+  custom_patterns = []
+  mask_own_credentials = true
+
+  [web]
+  websearch_provider = "exa"
+  exa_url = "https://mcp.exa.ai/mcp"
+  exa_api_key_env = "EXA_API_KEY"
+  parallel_url = "https://search.parallel.ai/mcp"
+  parallel_api_key_env = "PARALLEL_API_KEY"
+
+  [skills]
+  extra_folders = []
+  instructions_size = 40000
+  list_size = 16000
+  max_instructions_chars = 20000
+  show_list = true
+
+  [index]
+  enabled = true
+  symbol_navigation = true
+  read_source_by_symbol = true
+  implementation_search = true
+  languages = []
+  max_file_bytes = 2000000
+  build_attention_after_seconds = 300
+  queue_attention_after_seconds = 300
+  include_hidden = false
+  only_project_folders = true
+  include_paths = []
+  exclude_paths = []
+  include_kinds = []
+  exclude_kinds = []
+  pause_above_files = 20000
+  when_to_index = "ask"
+  in_memory = false
+  vendor_tiering = false
+  relevant_code_first = true
+  semantic_search_enabled = true
+  check_references_after_rename = true
+  auto_skip_ineligible = true
+
+  [tui]
+  active_turn_input = "steer"
+  send_key = "enter"
+  refresh_interval_ms = 50
+  tool_output_detail = "compact"
+  new_entries = "folded"
+  reduce_flicker = "auto"
+  keyboard_protocol = "auto"
+  iterm2_editing_shortcuts = "auto"
+  motion = "full"
+  background = "light"
+  theme = "tirion"
+  spinner_base_period_ms = 400
+  show_reasoning_details = true
+  group_consecutive_tool_calls = true
+  work_folds = true
+  status_line_use_colors = true
+  show_system_load_indicator = true
+  shortcut_tips = true
+  checklist_collapse_delay_seconds = 10
+  next_keys = "after_pause"
+  next_keys_delay_ms = 500
+  focus = false
+  attention_alert = "auto"
+  terminal_tab_progress = false
+  agent_host_status = true
+  persist_prompt_history = true
+  copy_on_select = true
+  hover_hints = false
+  shell_diff_display = "folded"
+  copy_format = "markdown"
+  print_transcript_on_exit = false
+  welcome_logo = true
+  prompt_tint = true
+  paste_shape = "ask"
+
+  [decision_model]
+  enabled = false
+
+Resources:  External documentation

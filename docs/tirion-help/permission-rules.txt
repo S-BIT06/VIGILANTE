@@ -1,0 +1,5 @@
+writing permission rules: the grammar, and which rule wins
+
+A permission rule is one string, Tool(pattern), listed under allow, ask, or deny in [permissions] — for example allow = ["Bash(cargo test )", "Read(src/)"] and deny = ["Read(.env)"]. The tool name is a permission name rather than a protocol tool slug, and a name deliberately groups tools, so Read covers several; run tirion permissions tools to print every name with the tools it covers and what its pattern is matched against. A name Tirion does not know is a hard error naming the closest match, and a pattern that cannot be built is a hard error too — a rule never loads and then quietly matches nothing. Precedence is a ladder rather than file order: run tirion permissions check <name> --target '<value>' (or tirion permissions check shell -- <command>) to see the winning decision, every rule that matched, the place each comes from, and for a shell call the sandbox level that would be selected. allow on a bare wildcard loads and warns rather than being refused, because the honest spelling of "allow everything" is Full access.
+
+Resources:  External documentation

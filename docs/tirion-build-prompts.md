@@ -1,376 +1,403 @@
-# Tirion build prompts: Day 1 (Sat Dec 19)
+# SHARIK-LAYLA: Tirion build prompts
 
-Paste each prompt into **Tirion**, in order. Tirion writes the code, so the project stays "built with Tirion" (25 points). Use plan mode first, read the plan, then let it build.
+**Night Shift Hackathon, Dec 17–23, 2026.** These are the prompts you paste into Tirion to build the project. They follow `docs/ARCHITECTURE.md` (v2) with these review fixes:
 
-**For every prompt:**
-1. New branch from `main` (names below).
-2. In Tirion: paste the prompt → read the plan → build → run `npm test`.
-3. Save the session log in `docs/build-log.md` (date, prompt number, branch, what Tirion did, what you corrected).
-4. PR → SonarQube green → Claude Code review → merge. Never commit `.env`.
-5. Send the diff to Claude Code for review before merging (paste: "review PR for prompt N against docs/ARCHITECTURE.md").
+- A `claims` counter that stops a task from crashing workers forever (`crash_loop`).
+- Issues past 5 per file are kept as "deferred" and reported, not silently dropped.
+- Stale worktrees are pruned at worker startup.
+- A takeover never uses up an attempt.
+- Coverage runs in CI from the first prompt.
+- The rule allowlist waits on a Moment.js browser-support check.
 
-**Stack decision:** keep what already works on `phase-1`: **plain JavaScript (ESM) with JSDoc types and `// @ts-check`, Node's built-in test runner, npm, one package**. No pnpm monorepo and no TypeScript build this week. `docs/ARCHITECTURE.md` §15–16 are updated to match.
+Last updated: Dec 19, 2026
 
 ---
 
-## Step 0 — New SHA-1 repo (you, not Tirion) · ~30 min
+## How to use this file
 
-The current repo uses SHA-256 object format (confirmed: `extensions.objectformat = sha256`). GitHub's tooling, Actions checkout and the SonarQube scanner expect SHA-1. History can't be converted in place, so make a fresh repo and carry the files over.
+1. **One prompt per Tirion session.** Start a fresh session (`tirion`, in the repo root) for each prompt.
+2. **Plan, then build.** Paste the **Shared preamble** and then the prompt in **Plan** mode. Read the plan and correct it, then switch to **Build** mode and say "Build the plan."
+3. **Check it yourself.** Run the **Done when** checks before you commit. Never trust Tirion's own "done".
+4. **Ship it through a PR.** Use a branch called `build/p<N>-<name>`, then open a PR, wait for SonarQube to go green, and merge. Note the Tirion session ID in the PR description; it's proof for the "built with Tirion" score.
+5. **If a prompt runs more than 2 hours over,** stop and ask Claude Code what to cut. Don't skip sleep.
+6. **Record your screen** during at least Prompts 1, 4 and 6. The demo needs "Tirion building the project".
 
+### Timetable
+
+| Prompt | What | When |
+|---|---|---|
+| 0 | Setup (you, not Tirion) | Sat Dec 19, now |
+| 1 | Foundation: config, logger, CI, coverage | Sat Dec 19 |
+| 2 | Task list: PostgreSQL, claims, fencing | Sat night / Sun morning |
+| 3 | Planner + SonarQube client | Sun Dec 20 |
+| 4 | Executor: Tirion runner + diff guard | Sun Dec 20 |
+| — | **Insurance 6-hour run** (one worker, tests-only Verifier) | **Sun 11 PM** |
+| 5 | Verifier: tests, gate, issue gone, PR | Mon Dec 21 |
+| 6 | Worker loop: Omega wiring, heartbeat, resume, takeover | Mon Dec 21 |
+| 7 | Pre-scan, Reporter, CLI, systemd, chaos (written Monday) | Mon Dec 21 |
+
+> **The insurance run (Sunday night):** after Prompt 4, run one worker on VM 1 with a Verifier that only runs tests and pushes branches (no PRs). If it runs 6 hours untouched, you already have a qualifying log. Monday's full run is then an upgrade, not your only chance.
+
+---
+
+## Prompt 0: Setup (you do this by hand)
+
+Do this before any Tirion prompt.
+
+**Accounts and secrets**
+- [ ] Revoke any SonarQube, GitHub or Gemini token that was ever pasted into a file or shared by someone else, then make new ones in **your** accounts.
+- [ ] Register on WeMakeDevs under team codeforge. Star `github.com/future-agi/omega`.
+- [ ] Ask on the WeMakeDevs Discord: "Does a `systemd` timer that kills a worker process count as unattended?" Do it today.
+
+**New repo (SHA-1)**
+The current repo is SHA-256 (`git rev-parse --show-object-format` returns `sha256`). Start fresh:
 ```bash
-# 1. On GitHub: create a NEW public repo, e.g. S-BIT06/sharik-layla (empty, no README).
-# 2. Locally, in WSL:
-git clone https://github.com/S-BIT06/SHARIK-LAYLA.git old-sharik
-cd old-sharik && git checkout phase-1 && cd ..
-mkdir sharik-layla && cd sharik-layla
-git init --object-format=sha1 -b main
-# copy files from old main + phase-1 (no .git, no node_modules, no .env, no .omega)
-# phase-1 code (src/, test/, package.json, package-lock.json, runs/, sonar config)
-rsync -a --exclude .git --exclude node_modules --exclude .env --exclude .omega ../old-sharik/ ./
-# from main: README, LICENSE, compose file, npmrc
-for f in README.md LICENSE docker-compose.yml .npmrc; do git -C ../old-sharik show main:$f > $f; done
-# the two new docs (they live untracked in D:\Project\SHARIK-LAYLA\docs)
-mkdir -p docs && cp /mnt/d/Project/SHARIK-LAYLA/docs/*.md docs/
-git add -A && git commit -m "Move to SHA-1 repo; carry over phase-1 scaffold and docs"
-git remote add origin https://github.com/S-BIT06/sharik-layla.git && git push -u origin main
+mkdir ~/sharik-layla && cd ~/sharik-layla && git init --object-format=sha1 -b main
+# Copy (not the history) from the old repo's phase-1 branch:
+#   package.json package-lock.json src/ test/ .gitignore .npmrc docker-compose.yml
+#   sonar-project.properties .env.example LICENSE README.md runs/.gitkeep
+#   docs/tirion-build-prompts.md  docs/ARCHITECTURE.md (v2 plan, builder = you)
 ```
+- [ ] `package.json` sets `"license": "UNLICENSED"`. Change it to `"MIT"` to match `LICENSE`, because the rules require an open-source license.
+- [ ] Create a public GitHub repo, push `main`, and turn on secret scanning, push protection and auto-delete of merged branches.
+- [ ] Import it into SonarQube Cloud. Leave the event's quality gate **unchanged**, and write down its conditions (coverage %, duplication).
+- [ ] Branch protection on `main`: PR required, SonarQube check required, 0 approvals.
 
-Then on GitHub (Settings):
-- [ ] Branch protection on `main`: PR required, 0 approvals (solo), SonarQube check required (after the first analysis exists)
-- [ ] Auto-delete head branches; secret scanning + push protection on
-- [ ] Add secret `SONAR_TOKEN` (Actions secrets). **Use a new token**: revoke the token that was pasted into the old `.env.example` (in SonarQube Cloud: My Account → Security). It was never committed, but treat it as exposed.
-- [ ] Re-import the new repo in SonarQube Cloud; keep the **event's quality gate** assigned, unchanged
-- [ ] Put a note in the old repo's README pointing to the new one, then archive it
+**Target fork**
+- [ ] Fork `moment/moment` and turn Actions on in the fork.
+- [ ] Import it into SonarQube Cloud, set the JS quality profile to **"Sonar way extended"**, and run an analysis. Write down the real count of S3504 / S7773 / S7781 issues.
+- [ ] **Browser-support check, which decides the allowlist.** In the fork, look at `package.json` and `Gruntfile.js` to see whether the build transpiles to ES5 (Babel or similar).
+  - `let`/`const` (S3504) is syntax, so it's safe **only if** the build transpiles it.
+  - `Number.parseInt` (S7773) and `replaceAll` (S7781) are runtime APIs that a transpiler does not fix. If Moment still promises old browsers, leave them **off** and explain why in the README.
+  - Put the result in `config/rules.json` during Prompt 3.
+- [ ] Branch protection on the fork's `main`: PR required, SonarQube check required.
+
+**Tirion on your machine (WSL / Linux)**
+- [ ] `tirion vortex setup`, `tirion vortex status`, `tirion doctor --linux-sandbox`.
+- [ ] Capture one real headless run for the test fixtures:
+  ```bash
+  tirion --prompt @/tmp/p.txt --format jsonl --prompt-permission-mode fail-on-ask \
+    > test/fixtures/tirion-sample.jsonl 2> test/fixtures/tirion-sample.stderr
+  ```
+  Also capture one **failing** run (for example with a bad model key) as `tirion-quota.jsonl` and `tirion-quota.stderr`. The Executor's quota detection is built from real output, not guesses.
+- [ ] Save `tirion help headless`, `tirion help permissions` and `tirion help permission-rules` into `docs/tirion-help/*.txt`. Tirion reads them in Prompt 4.
+
+**Omega reference**
+- [ ] `git clone --depth 1 https://github.com/future-agi/omega ../omega-ref`. Prompts point Tirion at cookbook recipes **39** (crash-safe workflow), **41** (nightly scheduled agent) and **52** (a coding agent as a worker) in `.omega-ref/`.
 
 ---
 
-## Prompt 1 — Foundation · branch `feat/foundation` · Karthik
+## Shared preamble (paste at the top of every prompt)
 
 ```
-Plan first, then build.
+You are building SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design; follow it, ask before deviating)
+- package.json, src/, test/ (existing Omega scaffold: defineHarness, defineAgentProcess)
 
-Context: this repo is SHARIK-LAYLA, an overnight agent system for the Night Shift
-hackathon. Read docs/ARCHITECTURE.md fully before planning (especially §5, §12-16).
-The repo currently holds a working Omega scaffold: src/index.js,
-src/agents/nightShiftAgent.js, src/sandbox/workspaceOnlyProvider.js and
-test/nightShiftAgent.test.js, using @future-agi/omega-sdk 1.4.2 and node --test.
-Keep that working. Never install anything from the @omega npm scope.
-
-Task: turn this into the project foundation.
-
-1. package.json: set "license": "MIT" (matches LICENSE). Keep "type": "module",
-   engines node >=22.18.0, the existing test and coverage scripts. Add scripts:
-   "lint" (eslint), "db:migrate" (node src/shared/db/migrate.js),
-   "control" (node --env-file-if-exists=.env src/control/index.js),
-   "worker" (node --env-file-if-exists=.env src/worker/index.js).
-   Add dependency "pg" (exact version) and dev dependency eslint with a flat config.
-2. Folders (empty modules with JSDoc headers are fine where noted):
-   src/control/   (index.js stub)
-   src/worker/    (index.js stub)
-   src/client/    (cli.js stub)
-   src/shared/    config.js, logger.js, db/ (migrate.js), sonar/, github/
-   db/migrations/ (001_init.sql from docs/ARCHITECTURE.md §5, exactly as written there)
-   config/rules.json  (allowlist and denylist from §3, with a "language": "js-ts" field)
-   prompts/fix-issue.txt (template from §7)
-   runs/.gitkeep, deploy/systemd/ (empty for now)
-   Move the existing greeter under src/agents/ unchanged.
-3. src/shared/config.js: read and validate env vars (fail fast with a clear message
-   listing every missing variable). Variables: DATABASE_URL, WORKER_ID, TZ,
-   HEARTBEAT_INTERVAL_MS=10000, LEASE_SECONDS=45, MAX_ATTEMPTS=2,
-   TIRION_BIN=tirion, TIRION_TIMEOUT_MS=600000, SONAR_HOST_URL, SONAR_ORGANIZATION,
-   SONAR_TARGET_PROJECT_KEY, SONAR_TOKEN, GITHUB_TOKEN, TARGET_REPO,
-   DISCORD_WEBHOOK_URL (optional), JOB_BUDGET_USD.
-4. src/shared/logger.js: JSON lines to stdout with ts (ISO), level, msg, and any
-   fields. Before writing, REDACT: values of keys matching /token|key|secret|password|
-   webhook/i, strings matching ghp_/github_pat_/sqp_/squ_/AIza patterns, any
-   "user:pass@" inside URLs, and Discord webhook URLs. Export redact() for tests.
-5. src/shared/db/migrate.js: applies db/migrations/*.sql in order inside a
-   transaction, records them in a schema_migrations table, is safe to run twice.
-6. Rewrite .env.example to exactly the variables in step 3, with placeholder values
-   only (no real tokens), and comments. Remove the old COORDINATOR_* and
-   LLM_PROVIDER=scripted entries: there is no coordinator API in the architecture.
-7. docker-compose.yml: keep the postgres service (bind to 127.0.0.1). Add
-   services "control", "worker-a", "worker-b" built from a Dockerfile (node:22-slim,
-   git installed), env_file .env, WORKER_ID set per service, depends_on postgres
-   healthy, restart unless-stopped.
-8. .github/workflows/ci.yml: on push and pull_request: checkout (fetch-depth 0),
-   setup-node 22, npm ci, start postgres as a service container, npm run db:migrate,
-   npm run lint, npm run coverage, then SonarQube Cloud scan using the official
-   SonarSource scan action with SONAR_TOKEN from secrets.
-9. sonar-project.properties: sources=src, tests=test, test.inclusions=test/**/*.test.js,
-   lcov path coverage/lcov.info, exclusions for docs, runs, deploy, scripts. Update
-   organization/projectKey placeholders with a comment saying to set the real values.
-10. .gitignore: keep current entries; make sure runs/ is NOT ignored; add .worktrees/.
-
-Tests (node:test, in test/):
-- config: missing vars produce one error naming all of them; defaults apply.
-- logger: redact() masks each pattern above; a log line never contains a fake
-  token passed in a nested object.
-- migrate: against DATABASE_URL (skip with a clear message if unset), runs twice
-  without error and creates tables jobs, tasks, task_issues, workers, events.
-- existing greeter tests still pass.
-
-Rules: smallest working version, no extra frameworks, no TypeScript build, JSDoc
-types with // @ts-check at the top of each file. Do not commit .env.
-```
-
-**Done when:** `npm test` passes, `docker compose up postgres -d && npm run db:migrate` works twice, CI is green, SonarQube shows the first analysis.
-
----
-
-## Prompt 2 — Task list: claim, heartbeat, fencing · branch `feat/task-store` · Karthik
-
-```
-Plan first, then build.
-
-Read docs/ARCHITECTURE.md §5 and §6. Implement src/shared/db/taskStore.js using
-the "pg" package. All times come from PostgreSQL now(), never the Node clock.
-
-Functions (each takes a pg Pool or client as first argument):
-- claimTask(db, { jobId, workerId, leaseSeconds }) -> task row or null.
-  Use EXACTLY the single UPDATE ... WHERE id = (SELECT ... FOR UPDATE SKIP LOCKED
-  LIMIT 1) RETURNING * statement from §5. A task is claimable if status='queued',
-  or status='running' and alive_until < now(). Ticket = nextval('ticket_seq').
-  If the claimed task was previously owned by another worker, also insert an
-  events row kind='takeover' with previous owner and ticket.
-- heartbeat(db, { taskId, ticket, leaseSeconds }) -> boolean (false = fenced).
-  Also upserts workers.last_seen for the worker.
-- fencedUpdate(db, { taskId, ticket, fields }) -> boolean. One UPDATE with
-  "AND ticket = $n"; only whitelisted columns (status, step, branch, commit,
-  pr_url, attempts, tokens, cost_usd, reason, error); always sets updated_at=now().
-  Returns false when 0 rows were updated. Never builds SQL from field values.
-- recordEvent(db, { jobId, taskId, worker, ticket, kind, detail }).
-- upsertTasksFromIssues(db, { jobId, groups }) where groups = [{ file, issues: [...] }]:
-  inserts tasks (ON CONFLICT (job_id, file) DO NOTHING) and task_issues
-  (ON CONFLICT (job_id, issue_key) DO NOTHING) in one transaction. Returns counts
-  of new tasks and new issues.
-
-Also src/worker/heartbeatLoop.js: starts a setInterval at HEARTBEAT_INTERVAL_MS
-calling heartbeat(); if it returns false, calls an onFenced callback once and
-stops. Interval is cleared on stop(). Unref the timer.
-
-Tests (real PostgreSQL from DATABASE_URL; skip with a message if unset; each test
-creates its own job):
-1. Two workers calling claimTask concurrently (Promise.all, 20 tasks, 2 pools)
-   never claim the same task; every task claimed exactly once.
-2. Tickets strictly increase across claims.
-3. Expired lease: set alive_until in the past with SQL; another worker claims it
-   with a higher ticket; a 'takeover' event is recorded.
-4. After takeover, the old worker's heartbeat() and fencedUpdate() return false
-   and change nothing.
-5. upsertTasksFromIssues twice with the same input creates no duplicates.
-6. fencedUpdate rejects a non-whitelisted column name with an error.
-7. heartbeatLoop calls onFenced exactly once when fenced (use a short interval).
-
-Rules: // @ts-check and JSDoc types; parameterized queries only; no ORM.
-```
-
-**Done when:** all 7 tests pass locally and in CI.
-
----
-
-## Prompt 3 — SonarQube client and Planner · branch `feat/planner` · Karthik
-
-```
-Plan first, then build.
-
-Read docs/ARCHITECTURE.md §3 (Safe issues), §4 steps 4 and 10, §8, §11.
-
-1. src/shared/sonar/client.js: small SonarQube Cloud Web API client using global
-   fetch, base SONAR_HOST_URL, bearer SONAR_TOKEN. Methods:
-   - searchIssues({ projectKey, branch?, rules?, files?, page }) -> issues, handles
-     paging (p, ps=500) until all are fetched, max 20 pages. Requests unresolved
-     issues only. Ask for impact fields: impactSoftwareQualities, impactSeverities.
-   - getRuleName(ruleKey) -> rule name (cached in memory).
-   - findAnalysisForRevision({ projectKey, branch, sha }) -> analysis or null.
-   - getQualityGate({ projectKey, branch }) -> 'OK' | 'ERROR' | 'NONE'.
-   - Retries on 429 and 5xx with backoff (1s, 2s, 4s, max 3); throws a typed
-     SonarApiError with status and a short message otherwise. Token never logged.
-2. src/control/safeIssues.js: pure function filterSafe(issues, rules, options)
-   using config/rules.json. Keep an issue only if: rule key is in the allowlist and
-   not in the denylist; every impact is MAINTAINABILITY with severity LOW or
-   MEDIUM; the file is not in options.excludedFiles; options.hasTests(file) is true. config/rules.json allowlist for the Moment target:
-   javascript:S3504, javascript:S7773, javascript:S7781.
-   Returns { safe, rejected: [{ issue, reason }] } so the report can count reasons.
-3. src/control/testMap.js: per-target test mapping read from config/targets.json.
-   For the target "moment": src/locale/<x>.js has tests if src/test/locale/<x>.js
-   exists, and its test command is "node scripts/test.js --only=locale/<x>";
-   any src/lib/** file has tests and uses the full "node scripts/test.js".
-   Export hasTests(repoPath, file) and testCommandFor(file).
-   Also in filterSafe: S7773 issues whose message mentions isNaN or isFinite are
-   rejected with reason "behaviour_change_risk" (Number.isNaN does not coerce).
-4. src/control/planner.js: planNight({ db, sonar, jobId, projectKey, repoPath })
-   fetches issues on main, filters, groups by file (max 5 issues per task, extra
-   issues become a second group for the same file only after the first task is
-   done, so for now just keep the first 5 by line), ranks files by issue count
-   descending then path, fills rule names, calls upsertTasksFromIssues, records an
-   events row kind='plan' with counts (found, safe, rejected by reason, new tasks).
-
-Tests (node:test, no network: inject a fake fetch / fake sonar object):
-- paging stops at the last page; 429 then 200 succeeds; 401 throws SonarApiError.
-- filterSafe: allowlisted LOW passes; S3776 rejected (denylist); SECURITY impact
-  rejected; HIGH severity rejected; excluded file rejected; file without tests rejected.
-- planner: groups by file, caps at 5, second run creates no duplicates (real DB if
-  DATABASE_URL set, otherwise skip that test).
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Omega packages are ONLY @future-agi/omega-core, @future-agi/omega-sdk, @future-agi/omega-memory (pinned 1.4.2).
+  Never install anything from the @omega scope.
+- Tests use node:test and node:assert/strict, in test/, named <module>.test.js. Every new
+  module gets tests; aim for 85%+ line coverage on new code (the SonarQube gate checks it).
+- No new dependencies unless the prompt names them. Prefer Node built-ins (fetch, child_process, fs).
+- No secrets in code, tests, fixtures or logs. Read config only through src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests to make checks pass.
+- Small functions, early returns, no cleverness. The code will be judged as "would a real team run this".
+- When done: run `npm test` and `npm run coverage`, show the results, and list every file you changed.
 ```
 
 ---
 
-## Prompt 4 — Executor · branch `feat/executor` · Karthik
+## Prompt 1: Foundation
 
 ```
-Plan first, then build.
+Task: build the shared foundation every later module uses. Keep the existing greeter agent and its tests working.
 
-Read docs/ARCHITECTURE.md §6 and §7 fully.
+1. src/shared/config.js
+   - loadConfig(env = process.env) returns a frozen object, validated. Fields:
+     databaseUrl, workerId, jobWindowTz ('Asia/Kolkata'), heartbeatMs (10000), leaseSeconds (45),
+     tirionTimeoutSec (600), maxAttempts (2), maxClaims (3), maxIssuesPerTask (5), maxDiffLines (30),
+     sonar: { hostUrl, token, organization, targetProjectKey },
+     github: { token, targetRepo (owner/name), botName, botEmail },
+     model: { budgetUsd }, runsDir ('runs').
+   - Missing required values throw one error that lists ALL missing names (never their values).
+   - Each process passes a "role" ('control' | 'worker') so only the fields that role needs are required.
 
-1. src/worker/worktree.js: createWorktree({ repoPath, taskId, ticket, baseRef })
-   runs `git fetch origin` then `git worktree add -B fix/task-<id>-t<ticket>
-   <repoPath>/../.worktrees/task-<id>-t<ticket> <baseRef>`; removeWorktree(path)
-   runs `git worktree remove --force` then `git worktree prune`. Use execFile with
-   argument arrays, never a shell string.
-2. src/worker/renderPrompt.js: fills prompts/fix-issue.txt for a task and its
-   issues; adds the repair section when given an error (first 15 lines only).
-   Writes it with fs.mkdtemp under os.tmpdir() and returns the path.
-3. src/worker/runTirion.js: spawns TIRION_BIN with
-   ["--prompt", "@" + promptPath, "--format", "jsonl",
-    "--prompt-permission-mode", "fail-on-ask", "--access", <from config>]
-   cwd = worktree, detached: true, env = process.env minus GITHUB_TOKEN and
-   DATABASE_URL. Parses stdout line by line as JSON (ignore bad lines, keep count).
-   Timeout TIRION_TIMEOUT_MS: send SIGTERM to the process group (process.kill(-pid)),
-   then SIGKILL after 30 s. Returns { exitCode, timedOut, events, finalText,
-   tokensIn, tokensOut, costUsd, stderrTail }.
-   classifyResult(result) -> 'ok' | 'skip' | 'quota' | 'transient' | 'code_failure':
-   'skip' if finalText starts with "SKIP:"; 'quota' if stderr or events contain
-   RESOURCE_EXHAUSTED or HTTP 429; 'transient' for network errors (ECONNRESET,
-   ETIMEDOUT, 5xx from the model API); 'code_failure' for other non-zero exits or
-   timeouts.
-   Note: the JSONL field names for tokens/cost/final text must be read from a real
-   run. Add test/fixtures/tirion-sample.jsonl captured from one real `tirion
-   --format jsonl` run and parse against it; keep field access in one function so
-   it is easy to adjust.
-4. src/worker/diffGuard.js: checkDiff({ worktree, allowedFile, maxLines=30 }) ->
-   { ok, reason, changedFiles, changedLines } using `git diff --numstat`. Not ok if
-   any other file changed, if more than maxLines changed, or if nothing changed
-   (reason 'empty_diff').
-5. src/worker/commitPush.js: commit as "night-shift-bot <bot email from config>"
-   with message "fix(sonar): <rules> in <file> [task <id>, ticket <n>]", push the
-   branch with GH_TOKEN via a git credential helper (`-c credential.helper=` with
-   a helper that reads the token from env), never a token inside the URL.
-   Returns the commit SHA.
+2. src/shared/redact.js
+   - redact(text): masks GitHub tokens (ghp_, github_pat_, gho_), SonarQube tokens (squ_, sqp_, sqa_),
+     Google API keys (AIza...), Bearer tokens, Discord webhook URLs, any `scheme://user:pass@host`
+     credentials, and any value of a known secret from config (exact-match list passed in).
+   - Replace with `[REDACTED]`. Tests for every pattern, plus a test that normal text is unchanged.
 
-Tests (node:test; use a temp git repo made in the test, a fake tirion script in
-test/fixtures/fake-tirion.js that can sleep, print JSONL, print RESOURCE_EXHAUSTED
-or SKIP depending on an env var):
-- timeout kills the process and its child (fake tirion spawns a sleeping child).
-- classifyResult on each fixture case.
-- diffGuard: other file changed -> not ok; 31 lines -> not ok; no change ->
-  empty_diff; one allowed file, 2 lines -> ok.
-- renderPrompt includes real rule name and message; repair section has <= 15 lines.
-- worktree create/remove leaves no stray worktrees (`git worktree list`).
+3. src/shared/logger.js
+   - createLogger({ component, workerId, stream, secrets }) returns { info, warn, error, child(fields) }.
+   - One JSON object per line: { at (ISO UTC), level, component, worker, msg, ...fields }.
+     Every line goes through redact() before writing. Errors log message + first 15 stack lines.
+   - child() adds fixed fields such as task and ticket.
+
+4. src/shared/time.js
+   - formatIst(date) -> "11:05 PM" style text in Asia/Kolkata, for reports only. The database stays UTC.
+
+5. CI: .github/workflows/ci.yml
+   - On push and pull_request: Node 22.x, npm ci, npm run coverage, then the SonarQube Cloud scan
+     (SonarSource/sonarqube-scan-action, SONAR_TOKEN secret) reading coverage/lcov.info.
+   - Leave room for a postgres service container (Prompt 2 adds it).
+
+6. Housekeeping
+   - .gitignore ignores *.log everywhere; un-ignore run logs with `!runs/**` so runs/ is committed.
+   - .env.example: replace the old coordinator fields with the fields from config.js, values as
+     placeholders like `changeme`. Comment each one.
+   - package.json scripts: keep test and coverage; add "lint:secrets" that greps the repo for the
+     token patterns from redact.js and fails if any are found outside test/fixtures/redact-*.txt.
+
+Done when: npm test passes, npm run coverage writes coverage/lcov.info, the greeter tests still pass,
+and redact tests cover every pattern.
 ```
+
+**Done when (you check):** the CI run is green on the PR, SonarQube shows coverage (not 0%), and `npm run lint:secrets` passes.
 
 ---
 
-## Prompt 5 — Verifier and PR · branch `feat/verifier` · Karthik
+## Prompt 2: Task list (PostgreSQL, claims, fencing)
 
 ```
-Plan first, then build.
+Task: the shared task list. PostgreSQL is the only source of truth for task progress (ARCHITECTURE.md §5).
+Dependency allowed: `pg` (node-postgres). Local database: `docker compose up -d postgres` (already in docker-compose.yml).
 
-Read docs/ARCHITECTURE.md §8 and §10.
+1. db/migrations/001_init.sql — the §5 schema, with these changes:
+   - tasks gets `claims int NOT NULL DEFAULT 0` (how many times any worker claimed it).
+   - tasks.reason allowed values documented in a comment: tests_failed, gate_failed,
+     issue_still_present, diff_guard, crash_loop, tirion_skip, empty_diff, unsafe_rule.
+   - task_issues gets `deferred boolean NOT NULL DEFAULT false` (issues past the 5-per-task limit;
+     task_id may be NULL for them).
+   - A schema_migrations table.
+2. src/shared/migrate.js + `npm run migrate`: applies db/migrations/*.sql in order, each in a
+   transaction, once only.
+3. src/shared/db.js — exports functions, each one SQL statement, all times from the database now():
+   - claimTask(pool, { jobId, workerId, leaseSeconds }) — the §5 claim statement, plus:
+     `claims = claims + 1`, and only for jobs whose status = 'running'. Returns the row or null.
+     The row tells the caller whether it is a takeover (step was not null before the claim).
+   - heartbeat(pool, { taskId, ticket, workerId, leaseSeconds }) — extends alive_until only
+     WHERE id AND ticket match; also upserts workers.last_seen. Returns true/false.
+   - fencedUpdate(pool, { taskId, ticket, fields }) — UPDATE ... WHERE id = $1 AND ticket = $2,
+     sets updated_at = now(). Whitelist of updatable columns; anything else throws.
+     Returns true if 1 row updated, false if fenced (0 rows).
+   - recordEvent(pool, { jobId, taskId, worker, ticket, kind, detail }).
+   - insertTasks(pool, jobId, tasksWithIssues) — inserts tasks + task_issues with
+     ON CONFLICT DO NOTHING on the unique keys; returns counts of new vs already-known.
+   - getJob, setJobStatus, listTasks(jobId).
+   - A crash-loop helper: after a claim, if claims > maxClaims, the caller calls
+     fencedUpdate(status 'needs_human', reason 'crash_loop').
+4. Tests in test/db.test.js run against a real PostgreSQL from DATABASE_URL (skip the file with a clear
+   message only if DATABASE_URL is unset; CI always sets it). Each test uses its own job row. Must cover:
+   - two concurrent claimTask calls never return the same task (Promise.all, 20 tasks, 2 claimers);
+   - an expired lease is claimable again and the new ticket is higher;
+   - fencedUpdate with an old ticket returns false and changes nothing;
+   - heartbeat with an old ticket returns false;
+   - claims increments on every claim; a stopped job's tasks cannot be claimed;
+   - insertTasks twice inserts nothing the second time.
+5. CI: add a postgres:16 service container and run `npm run migrate` before the tests.
 
-1. src/worker/runTests.js: runs the target repo's test command (from job answers,
-   default "npm test") in the worktree with an environment containing only PATH,
-   HOME, NODE_ENV=test, CI=true (no tokens at all). Timeout 10 min. Returns
-   { passed, outputTail (last 40 lines) }.
-2. src/worker/verify.js: verifyTask({ sonar, task, issues, sha, branch }):
-   a. poll sonar.findAnalysisForRevision every 20 s until found, max 15 min
-      (timeout -> { result: 'retryable', reason: 'analysis_timeout' }, which does
-      NOT use an attempt);
-   b. gate must be 'OK' else { result: 'fail', reason: 'gate_failed' };
-   c. for each issue: searchIssues on the branch for the same file and rule; any
-      open issue within 3 lines of the original -> { result: 'fail',
-      reason: 'issue_still_present', issueKey };
-   d. else { result: 'pass', verifiedIssueKeys }.
-3. src/shared/github/client.js (fetch, GITHUB_TOKEN, X-GitHub-Api-Version header):
-   findPrByLabel({ repo, label }), createDraftPr({ repo, head, base, title, body }),
-   addLabels, markReadyForReview (GraphQL markPullRequestReadyForReview),
-   closePr({ repo, number, comment }). `repo` must always equal TARGET_REPO; throw
-   if a call is made for any other repo (protects the upstream project).
-4. src/worker/openPr.js: if findPrByLabel(`sharik-task-<id>`) finds an open PR,
-   return it (no duplicate). Otherwise create a draft PR from the template in §10,
-   add the label, mark ready. If two open PRs carry the label, keep the one whose
-   branch has the higher ticket and close the other with a comment.
-
-Tests (node:test, fake sonar and fake fetch):
-- analysis for an older SHA is ignored until the right SHA appears.
-- gate ERROR -> gate_failed; issue still within 3 lines -> issue_still_present;
-  issue moved 10 lines away (a different issue) -> pass.
-- analysis timeout -> retryable.
-- runTests env contains no variable with TOKEN/KEY/SECRET in its name.
-- openPr: existing labelled PR -> no create call; two labelled PRs -> lower ticket
-  closed; client throws for a repo other than TARGET_REPO.
+Done when: all db tests pass locally and in CI, and the concurrent-claim test passes 10 runs in a row
+(add a loop script `npm run test:claims-stress`).
 ```
+
+**Done when (you check):** run `npm run test:claims-stress` yourself. Then kill a `psql` session holding a claim and confirm the lease expires after about 45 s.
 
 ---
 
-## Prompt 6 — Worker loop on Omega + same-machine pull-the-plug · branch `feat/worker-loop` · Karthik
+## Prompt 3: Planner + SonarQube client
 
 ```
-Plan first, then build.
+Task: the Planner agent and a SonarQube Cloud client (ARCHITECTURE.md §3 "Safe issues", §11).
 
-Read docs/ARCHITECTURE.md §3, §4, §6, and the Omega cookbook recipes 39
-(crash-safe workflow) and 52 (coding agent as a worker) from
-https://github.com/future-agi/omega/blob/main/examples/cookbook/README.md.
-Follow how src/index.js starts a harness (defineHarness ... start(), sandboxFor).
+1. config/rules.json:
+   { "allow": ["S3504"], "deny": ["S3776","S107","S138","S1192","S1172"],
+     "needsHuman": { "S7773": ["isNaN","isFinite"] } }
+   Rules are stored as bare keys; the client adds the "javascript:" prefix.
+2. src/shared/sonar.js — small fetch-based client (token as Bearer, never in the URL):
+   - searchIssues({ projectKey, branch?, rules?, components?, resolved:false }) with paging
+     (p/ps, ps=500) until all pages are read. Use the impact parameters
+     (impactSoftwareQualities, impactSeverities); do not use the deprecated types/severities.
+   - getRule(key) -> { name } (cache per run).
+   - projectAnalyses({ projectKey, branch }), qualityGateStatus({ projectKey, branch }),
+     ceActivity({ component }).
+   - Retries on 429/5xx with backoff (1s, 2s, 4s, max 5 tries); any other error throws with
+     status + endpoint (no token).
+   - Tests use a fake fetch with recorded responses in test/fixtures/sonar/*.json.
+3. src/control/safety.js — isSafe(issue, { rules, testsExist, excluded }) returns
+   { safe: true } or { safe: false, reason }. All of §3's four checks. MAINTAINABILITY-only impact,
+   LOW/MEDIUM severity. S7773 messages mentioning isNaN/isFinite -> reason 'unsafe_rule'.
+4. src/control/testMap.js — for the target repo (caolan/async fork):
+   lib/<x>.js with an existing test/<x>.js -> { exists: true, command: "npx mocha test/<x>.js" }
+   any other lib/** file -> { exists: true, command: "npx mocha" } (full suite); files outside lib/ -> exists: false.
+   NEVER use `npm test` in the target (it runs eslint --fix and rewrites files). Keep it a table-driven
+   function so another repo can be added; take the repo checkout dir as input and check files exist.
+5. src/control/planner.js — plan({ db, sonar, job, rules, repoDir }):
+   - fetch open issues, filter with isSafe, group by file, sort by issue count desc then path,
+   - first 5 issues of a file -> the task; the rest -> task_issues with deferred = true,
+   - insertTasks; recordEvent 'plan' with counts { found, safe, tasks, deferred, unsafeByReason }.
+   - Pure logic (filter/group/rank) is separate from I/O so it is unit-tested without a database.
+6. Wire the planner as an Omega agent process (defineAgentProcess, clear duty text, scopes) the same
+   way the existing greeter in src/agents/ is wired, plus `npm run plan -- --job <id>` (src/control/planCli.js)
+   that loads config (role 'control'), builds deps and runs it once. The hourly schedule comes in Prompt 7;
+   .omega-ref/41-nightly-scheduled-agent/ shows Omega's pattern for it — read it, do not implement it now.
 
-Build src/worker/index.js as an Omega agent process "worker-<WORKER_ID>" with two
-named roles in the log: executor and verifier. Loop until the job is stopped,
-finished, or the window ends:
-1. claimTask. None -> sleep 15 s (log a heartbeat line every 5 min).
-2. Start heartbeatLoop; onFenced -> abort current step, log 'fenced', go to 1.
-3. Resume from task.step (the task row is the source of truth):
-   - null or 'fixing': worktree from task.commit if set, else origin/main;
-     executor: renderPrompt -> runTirion -> classify:
-       skip / empty_diff -> status skipped;
-       quota / transient -> backoff (30 s doubling, max 15 min), attempts unchanged;
-       code_failure or diffGuard fail -> attempts+1, retry once with the error,
-       then needs_human with reason;
-       ok -> commit+push -> fencedUpdate step='pushed', commit, branch.
-   - 'pushed' / 'verifying' after a takeover: push task.commit to this worker's new
-     branch name, then verifier.
-   - verifier: fencedUpdate step='verifying'; runTests; verifyTask;
-     pass -> openPr -> fencedUpdate step='pr_open', pr_url -> status done;
-     fail -> attempts+1 and back to executor with the reason (if attempts < 2),
-     else needs_human.
-   - 'pr_open': openPr (finds the existing PR) -> done.
-4. Every transition: recordEvent with kind, worker, ticket, and the agent role.
-5. Stop if the job's spent cost >= budget (status stopped, reason budget).
-6. removeWorktree in finally.
-
-On SIGTERM: stop claiming, finish nothing new, let the lease expire naturally.
-
-Tests:
-- End-to-end with fakes (fake tirion, fake sonar, fake github, real DB): one task
-  goes queued -> done with events in order.
-- Pull-the-plug, same machine: run the worker as a child process, kill it with
-  SIGKILL right after step='pushed' is written (watch the DB), wait for lease
-  expiry (set LEASE_SECONDS=3 in the test), start a second worker: it continues
-  from 'pushed', calls tirion ZERO more times for that task, and opens exactly one PR.
-- Killed after pr_open: restart marks done without creating a second PR.
-- Quota result 3 times then ok: attempts stays 0.
+Done when: unit tests pass; running `npm run plan -- --job <id>` against the real async fork prints
+the counts and the tasks appear in PostgreSQL; running it twice adds nothing.
 ```
 
-**Done when:** the pull-the-plug test passes; this is the Day 1 finish line from §19.
+**Done when (you check):** compare the counts with the SonarQube UI. The planner's "safe" count must be no larger than the UI count for those rules.
 
 ---
 
-## Review checklist (Claude Code uses this on each PR)
+## Prompt 4: Executor (Tirion runner + diff guard)
 
-- [ ] Matches `docs/ARCHITECTURE.md`; deviations written in the PR
-- [ ] Parameterized SQL only; every task write fenced by ticket
-- [ ] No secrets in code, logs, test fixtures or `runs/`
-- [ ] `execFile`/`spawn` with argument arrays, no shell strings built from data
-- [ ] GitHub calls only to `TARGET_REPO`
-- [ ] Tests fail when the feature is broken (not only on the happy path)
-- [ ] No `NOSONAR` or suppressed issues; SonarQube gate green
-- [ ] Session logged in `docs/build-log.md`
+```
+Task: the Executor (ARCHITECTURE.md §7). It edits code ONLY by calling Tirion. Read first:
+docs/tirion-help/*.txt, test/fixtures/tirion-sample.jsonl and tirion-quota.*, and
+.omega-ref/ recipe 52 (a coding agent as a worker).
+
+1. src/worker/worktree.js
+   - prepareWorktree({ repoDir, taskId, ticket, baseRef }) -> { dir, branch }:
+     branch fix/task-<id>-t<ticket>, worktree in .worktrees/task-<id>-t<ticket>, from baseRef
+     (origin/main, or the task's last pushed commit after a takeover). Always `git fetch` first.
+   - removeWorktree(dir); pruneStaleWorktrees(repoDir) removes every .worktrees/* not owned by a
+     live claim (called at worker startup, Prompt 6) and runs `git worktree prune`.
+2. src/worker/prompt.js — renderFixPrompt({ file, issues, testCommand, previousError? }) from
+   prompts/fix-issue.txt (create it from §7 exactly). previousError is cut to 15 lines and
+   passed through redact(). Writes to a mode-600 temp file; returns its path.
+3. src/worker/tirion.js — runTirion({ promptPath, cwd, timeoutSec, accessArgs, env }):
+   - spawn `tirion --prompt @<path> --format jsonl --prompt-permission-mode fail-on-ask <accessArgs>`
+     with detached: true; on timeout kill the whole group: process.kill(-pid, 'SIGTERM'), then
+     SIGKILL after 30 s.
+   - Parse stdout JSONL line by line (ignore bad lines, count them). Return
+     { exitCode, timedOut, finalText, tokens: {input, output}, costUsd, kind } where kind is
+     'ok' | 'skip' (final text starts with "SKIP:") | 'quota' | 'error'.
+   - 'quota' detection comes from the REAL fixture (RESOURCE_EXHAUSTED, 429, rate limit text in
+     stderr or JSONL error events) — write the matcher against the fixtures, not guesses.
+   - Never treat exit code 0 as success by itself.
+   - Tests use a fake `tirion` executable (test/fixtures/fake-tirion.js) put first on PATH, that
+     replays a chosen fixture, can sleep (for the timeout test) and can spawn a child (to prove the
+     group kill also kills the child).
+4. src/worker/diffGuard.js — checkDiff({ dir, file, maxLines }) -> { ok } or { ok:false, reason }:
+   exactly that one file changed (no new, deleted or renamed files), total changed lines <= maxLines,
+   not empty (empty -> reason 'empty_diff').
+5. src/worker/git.js — commit and push with the bot identity. Push authenticates through
+   GH_TOKEN with a credential helper (`git -c credential.helper=...`), NEVER a token in the URL.
+   Commit message: "fix(sonar): <rules> in <file> [task <id>, ticket <n>]".
+6. src/worker/executor.js — execute({ task, issues, ticket, attempt, previousError, deps }):
+   worktree -> prompt -> tirion -> diff guard -> commit -> fencedUpdate(step 'pushed', commit, branch)
+   -> push. Returns one of: { result:'pushed', commit } | { result:'skipped', reason } |
+   { result:'retryable', reason:'quota'|'network'|'timeout' } | { result:'failed', reason, error }.
+   Every external call is a dep, so tests run without git, Tirion or a database.
+7. tirion-settings.toml at the repo root: allow editing files and running tests in the worktree;
+   deny git push, file deletion and web access. Use the syntax in docs/tirion-help/. Explain each
+   rule in a comment.
+
+Done when: unit tests pass, including the group-kill test, and a manual run
+`npm run execute-one -- --task <id>` against the async fork pushes a real fix branch.
+```
+
+**Done when (you check):** open the pushed branch on GitHub. One file changed, the diff is small, and the commit is by the bot. Run `npm run lint:secrets`. After this prompt, set up the **Sunday insurance run**.
+
+---
+
+## Prompt 5: Verifier
+
+```
+Task: the Verifier (ARCHITECTURE.md §8, §10). It decides; Tirion's own "done" is never trusted.
+
+1. deploy/target-ci/sonar.yml + deploy/target-ci/README.md: the workflow to copy into the target
+   fork (.github/workflows/). On push to fix/** and on PRs: Node, install, run the tests, SonarQube
+   scan with sonar.branch.name set from the branch. Document the fork's sonar-project.properties
+   (reference branch for new code = main).
+2. src/worker/verifier.js — verify({ task, issues, branch, commit, worktreeDir, deps }):
+   a. Tests: run the task's test command in the worktree with an env STRIPPED of every secret
+      (only PATH, HOME, NODE_*, LANG, TZ). Timeout 10 min. Capture the first 15 lines of failures.
+   b. Wait for the analysis of exactly `commit`: poll projectAnalyses(branch) every 20 s until an
+      analysis has revision === commit; if ceActivity shows that task FAILED -> retryable error.
+      15-minute limit -> { result:'retryable', reason:'analysis_timeout' } (does not use an attempt).
+   c. Gate: qualityGateStatus(branch) must be OK, else reason 'gate_failed' with the failing conditions.
+   d. Issue gone: for each task_issues row, searchIssues(branch, component=file, rules=[rule]);
+      fail with 'issue_still_present' if an open issue with that rule is within ±3 lines.
+      Otherwise mark verified_fixed = true (fenced write).
+   e. No new issues in the file versus main (compare rule+message counts) -> else 'gate_failed'.
+   Returns { result:'pass' } | { result:'fail', reason, error } | { result:'retryable', reason }.
+3. src/shared/github.js — through the `gh` CLI with GH_TOKEN in env:
+   - findPrByLabel({ repo, label }) -> pr or null
+   - createDraftPr({ repo, base:'main', head, title, body, label }): ALWAYS pass --repo <targetRepo>
+     and --base main; refuse to run if targetRepo is not a fork owned by the bot/our account
+     (check `gh repo view --json isFork,parent,owner`). Creates the label if missing.
+   - markReady(pr). Rate limit: at most 1 PR per worker per minute.
+4. src/worker/openPr.js — openOrReusePr(task): findPrByLabel first (no duplicates after a takeover);
+   if two exist, keep the newest ticket's, close the other with a comment, recordEvent 'duplicate_pr'.
+   Body from the §10 template (prompts/pr-body.md), with SonarQube issue links.
+5. Repair hand-off: on 'fail' with attempt 1, the caller (Prompt 6) re-runs the Executor on the SAME
+   branch with previousError = the failure text (gate conditions or test output, 15 lines).
+
+Done when: unit tests (fake sonar, fake gh, fake test runner) cover pass, each fail reason, analysis
+timeout, wrong-revision-first-then-right, duplicate PR; and `npm run verify-one -- --task <id>` on the
+branch from Prompt 4 opens one draft PR on the FORK (never caolan/async) and marks it ready.
+```
+
+**Done when (you check):** the PR is on your fork, has the label, and shows "merge blocked" until the SonarQube check passes. Take a screenshot for the README.
+
+---
+
+## Prompt 6: Worker loop (Omega wiring, heartbeat, resume, takeover)
+
+```
+Task: the worker process that ties it together and survives being killed (ARCHITECTURE.md §5, §6).
+Read .omega-ref/ recipe 39 (crash-safe workflow) and 52 first, and use Omega's
+saved state the way they show — for resuming on the SAME machine only. The tasks row in PostgreSQL
+stays the source of truth.
+
+1. src/worker/heartbeat.js — startHeartbeat({ taskId, ticket }) every heartbeatMs using setInterval
+   (unref'd); on a false result (fenced) it calls onFenced() once and stops. stop() is idempotent.
+2. src/worker/runTask.js — the per-task state machine, resuming from task.step:
+   - step null / 'fixing'  -> Executor (from task.commit if set, else origin/main)
+   - 'pushed' / 'verifying' -> if the branch is not ours (takeover), push task.commit to our new
+     branch fix/task-<id>-t<ticket>; then Verifier
+   - 'pr_open' -> openOrReusePr (finds the existing PR by label), then done
+   Rules:
+   - Every write is a fencedUpdate; false -> recordEvent 'fenced', abandon, return.
+   - attempts increments ONLY when a fix is judged and fails (Verifier 'fail' or diff guard).
+     A takeover, crash, quota pause or retryable error never uses an attempt.
+   - attempt 1 fail -> repair on the same branch; attempt 2 fail -> needs_human with reason.
+   - 'skipped' -> status skipped with reason. Pass -> status done.
+   - retryable -> back off 30 s, 60 s, ... max 15 min (recordEvent 'pause' with reason), then retry
+     the same step. Quota pauses are reported, not hidden.
+3. src/worker/main.js — the worker as an Omega agent process (defineAgentProcess, clear duty text,
+   scopes) on the existing harness:
+   - startup: pruneStaleWorktrees, upsert workers row (tirion_ok / vortex_ok from `tirion vortex status`),
+     recordEvent 'worker_start'.
+   - loop: claimTask -> if claims > maxClaims: needs_human 'crash_loop' -> else heartbeat + runTask
+     -> repeat. No task: sleep 30 s. Job stopped/finished or budget reached: finish the current step
+     and exit 0.
+   - SIGTERM: stop claiming, finish the current step if under 60 s, else exit (the lease expires and
+     someone else takes over). Log 'worker_stop'.
+   - a heartbeat log line every 5 minutes even when idle (proof for the 6-hour log).
+4. scripts/pull-the-plug.sh — starts a worker, waits until a task reaches step 'pushed', kill -9's the
+   worker's process group, starts it again, then prints the events for that task. Expected: resume
+   from 'pushed' with no second Tirion run and no duplicate PR.
+5. Tests:
+   - runTask resumes correctly from each step (fake deps).
+   - fenced mid-task -> abandons without further writes.
+   - takeover: worker A claims, its lease expires (set alive_until in the past), worker B claims,
+     A's next write is fenced, B finishes; exactly one PR.
+   - crash_loop after 3 claims.
+   - "no repeated work": count Tirion calls and PR creations across a simulated kill + restart.
+
+Done when: all tests pass; scripts/pull-the-plug.sh against the async fork shows the resume with
+one Tirion run and one PR; two workers running together never touch the same task.
+```
+
+**Done when (you check):** run `scripts/pull-the-plug.sh` twice. Then run two workers locally and `docker stop` neither, just `kill -9` one. The other must take over within about a minute. This is your demo backbone.
+
+---
+
+## Prompt 7 (written Monday)
+
+Pre-scan, Reporter (the morning report, including "Duplicate work after restarts: 0" and deferred-issue counts), npm-script CLI (`submit`, `start`, `status`, `report`), `deploy/systemd/` units (with `Restart=always` and `KillMode=control-group`, so a killed worker's Tirion children are cleaned up too), and the chaos timer. Claude Code writes this prompt on Monday from what Prompts 1–6 actually produced.

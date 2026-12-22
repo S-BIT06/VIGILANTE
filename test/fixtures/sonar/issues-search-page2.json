@@ -1,0 +1,444 @@
+{
+    "total": 412,
+    "p": 2,
+    "ps": 4,
+    "paging": {
+        "pageIndex": 2,
+        "pageSize": 4,
+        "total": 412
+    },
+    "effortTotal": 2087,
+    "debtTotal": 2087,
+    "issues": [
+        {
+            "key": "AaD3kF2knLaqUaijm0NI",
+            "rule": "javascript:S9383",
+            "severity": "MAJOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 120,
+            "hash": "82409b9ee1336240c6167d098b356d70",
+            "textRange": {
+                "startLine": 120,
+                "endLine": 120,
+                "startOffset": 6,
+                "endOffset": 120
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "async",
+                "es2017",
+                "promise",
+                "type-dependent"
+            ],
+            "creationDate": "2024-12-16T15:03:50+0000",
+            "updateDate": "2026-10-01T13:02:57+0000",
+            "type": "BUG",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "LOGICAL",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "RELIABILITY",
+                    "severity": "MEDIUM"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "lastChangeAnalysisUuid": "3a111d30-e5da-43bd-b880-2fd08bb45627",
+            "lastChangeSource": "ANALYSIS",
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AZPP__yR96lfc-pTPBDO",
+            "rule": "javascript:S3776",
+            "severity": "CRITICAL",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 242,
+            "hash": "e165c4ddb9bb14b186aee35c05d1cc21",
+            "textRange": {
+                "startLine": 242,
+                "endLine": 242,
+                "startOffset": 18,
+                "endOffset": 20
+            },
+            "flows": [
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 243,
+                                "endLine": 243,
+                                "startOffset": 6,
+                                "endOffset": 8
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 247,
+                                "endLine": 247,
+                                "startOffset": 8,
+                                "endOffset": 10
+                            },
+                            "msg": "+2 (incl. 1 for nesting)"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 247,
+                                "endLine": 247,
+                                "startOffset": 36,
+                                "endOffset": 38
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 248,
+                                "endLine": 248,
+                                "startOffset": 10,
+                                "endOffset": 12
+                            },
+                            "msg": "+3 (incl. 2 for nesting)"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 248,
+                                "endLine": 248,
+                                "startOffset": 47,
+                                "endOffset": 49
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 250,
+                                "endLine": 250,
+                                "startOffset": 17,
+                                "endOffset": 19
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 250,
+                                "endLine": 250,
+                                "startOffset": 34,
+                                "endOffset": 36
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 252,
+                                "endLine": 252,
+                                "startOffset": 12,
+                                "endOffset": 14
+                            },
+                            "msg": "+4 (incl. 3 for nesting)"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 254,
+                                "endLine": 254,
+                                "startOffset": 14,
+                                "endOffset": 18
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 255,
+                                "endLine": 255,
+                                "startOffset": 14,
+                                "endOffset": 16
+                            },
+                            "msg": "+5 (incl. 4 for nesting)"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 257,
+                                "endLine": 257,
+                                "startOffset": 21,
+                                "endOffset": 23
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 259,
+                                "endLine": 259,
+                                "startOffset": 16,
+                                "endOffset": 20
+                            },
+                            "msg": "+1"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 265,
+                                "endLine": 265,
+                                "startOffset": 10,
+                                "endOffset": 12
+                            },
+                            "msg": "+3 (incl. 2 for nesting)"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 278,
+                                "endLine": 278,
+                                "startOffset": 10,
+                                "endOffset": 12
+                            },
+                            "msg": "+3 (incl. 2 for nesting)"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 279,
+                                "endLine": 279,
+                                "startOffset": 12,
+                                "endOffset": 14
+                            },
+                            "msg": "+4 (incl. 3 for nesting)"
+                        }
+                    ]
+                },
+                {
+                    "locations": [
+                        {
+                            "component": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+                            "textRange": {
+                                "startLine": 283,
+                                "endLine": 283,
+                                "startOffset": 12,
+                                "endOffset": 14
+                            },
+                            "msg": "+4 (incl. 3 for nesting)"
+                        }
+                    ]
+                }
+            ],
+            "status": "OPEN",
+            "message": "Refactor this function to reduce its Cognitive Complexity from 36 to the 15 allowed.",
+            "effort": "26min",
+            "debt": "26min",
+            "tags": [
+                "brain-overload"
+            ],
+            "creationDate": "2024-11-06T08:39:22+0000",
+            "updateDate": "2025-05-06T18:03:57+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "FOCUSED",
+            "cleanCodeAttributeCategory": "ADAPTABLE",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "HIGH"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AZm6rIh1g-C5Z_YC3ur0",
+            "rule": "javascript:S7765",
+            "severity": "MINOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/utils/detectBrowser/detectBrowser.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 8,
+            "hash": "b60c5754b2dc9ba64de9b2cfda1d556d",
+            "textRange": {
+                "startLine": 8,
+                "endLine": 8,
+                "startOffset": 35,
+                "endOffset": 42
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Use `.includes()`, rather than `.indexOf()`, when checking for existence.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "es6",
+                "readability"
+            ],
+            "creationDate": "2024-02-07T21:54:39+0000",
+            "updateDate": "2025-10-06T17:57:22+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "CLEAR",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "LOW"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AZm6rIh1g-C5Z_YC3ur1",
+            "rule": "javascript:S7765",
+            "severity": "MINOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/utils/detectBrowser/detectBrowser.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 10,
+            "hash": "b9b3d38d8b97e79083fb7f32b428c562",
+            "textRange": {
+                "startLine": 10,
+                "endLine": 10,
+                "startOffset": 35,
+                "endOffset": 42
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Use `.includes()`, rather than `.indexOf()`, when checking for existence.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "es6",
+                "readability"
+            ],
+            "creationDate": "2024-02-07T21:54:39+0000",
+            "updateDate": "2025-10-06T17:57:22+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "CLEAR",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "LOW"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        }
+    ],
+    "components": [
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/utils/detectBrowser/detectBrowser.js",
+            "uuid": "AY2FkbNG3b4tVhEawnGT",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "detectBrowser.js",
+            "longName": "src/utils/detectBrowser/detectBrowser.js",
+            "path": "src/utils/detectBrowser/detectBrowser.js"
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui",
+            "uuid": "AXhbm9ZMrpT79YhHAQOY",
+            "enabled": true,
+            "qualifier": "TRK",
+            "name": "\"EPA CAMD EASEY CAMPD UI\"",
+            "longName": "\"EPA CAMD EASEY CAMPD UI\""
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+            "uuid": "AX-uFLD-DE-sPcKH-m4M",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "CustomDataDownload.js",
+            "longName": "src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js",
+            "path": "src/components/customDataDownload/CustomDataDownload/CustomDataDownload.js"
+        }
+    ],
+    "organizations": [
+        {
+            "key": "us-epa-camd",
+            "name": "EPA CAMD IPT"
+        }
+    ],
+    "facets": []
+}

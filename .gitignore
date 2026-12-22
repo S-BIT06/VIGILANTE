@@ -10,7 +10,7 @@ coverage/
 out/
 *.tsbuildinfo
 
-# Environment & secrets (NEVER commit secrets)
+# Local secrets and environment settings
 .env
 .env.*
 !.env.example
@@ -19,22 +19,29 @@ out/
 *.json.key
 *credentials*.json
 
-# Runtime state & logs (curated verified evidence lives under docs/evidence/)
-logs/
+# Omega harness and runtime state
 .omega/
+.worktrees/
 tmp/
 *.tmp
-*.log
 *.sqlite
 *.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm
 
-# Sonar & scanner caches
+# Logs and tooling output
+logs/
+npm-debug.log*
 .scannerwork/
+*.log
+!runs/**
 
 # OS & editor files
 .DS_Store
 Thumbs.db
 .vscode/settings.json
 .idea/
+
+# Tirion build session logs (session IDs are recorded in docs/build-log.md)
+.tirion-build/
+.omega-ref/
