@@ -17,6 +17,7 @@ Vigilante is an open-source engineering project built for the **WeMakeDevs Night
 - [System Architecture](#system-architecture)
 - [Crash Recovery & Worker Handoff](#crash-recovery--worker-handoff)
 - [Resilience Engine](#resilience-engine)
+- [How a night runs](#how-a-night-runs)
 - [Technology Stack](#technology-stack)
 - [Repository Structure](#repository-structure)
 - [Development Roadmap](#development-roadmap)
@@ -272,6 +273,26 @@ Vigilante therefore targets:
 
 1. **At-least-once execution** — an in-flight step interrupted by a crash may run again after recovery.
 2. **Effectively-once durable outcomes** — succeeded operations replay from persisted results without re-running, external calls carry idempotency keys where supported, and orphaned in-flight operations reconcile or pause for `needs_review` instead of duplicating irreversible actions.
+
+---
+
+## How a night runs
+
+The Planner writes one task per file. A worker claims a task, makes a fresh worktree and fixes the file. The Verifier then runs the tests, waits for the SonarQube analysis of the pushed commit, and opens a draft PR only when the quality gate passes and each issue is gone. A human approves every merge in the morning. Two things keep the model cost of a night low, and neither weakens a check:
+
+- **Free autofix first.** On the first attempt, when every issue of a task has an `autofix` entry in `config/rules.json` (for example `S3504` maps to the ESLint rules `no-var` and `prefer-const`), the worker runs the target repo's own ESLint `--fix` on the file. If the file changed and the diff guard passes, it is committed and pushed like any other fix. If not, the file is restored and Tirion fixes it. A repair attempt always uses Tirion.
+- **A lean Tirion run.** The prompt carries a numbered excerpt of the file around each issue and does not ask for a test run. Tirion starts without subagents and without memory saving, with a cap on model requests (`TIRION_MAX_REQUESTS`) and a low reasoning effort (`TIRION_REASONING_EFFORT`). A run stopped by the cap counts as a failed attempt.
+
+The Verifier and the diff guard judge every fix the same way, whoever made it.
+
+### Token use
+
+The morning report has a "Token use" section with:
+
+- the number of Tirion runs;
+- input and output tokens, and the cost;
+- tokens per verified fix (tokens of the night divided by the tasks that ended `done`);
+- how many tasks the autofix fixed with zero tokens.
 
 ---
 

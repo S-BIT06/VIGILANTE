@@ -8,6 +8,8 @@
  * @property {number} heartbeatMs
  * @property {number} leaseSeconds
  * @property {number} tirionTimeoutSec
+ * @property {number} tirionMaxRequests Most model requests one Tirion turn may make (--max-model-requests).
+ * @property {string} tirionReasoningEffort low, medium or high (--reasoning-effort).
  * @property {number} maxAttempts
  * @property {number} maxClaims
  * @property {number} maxIssuesPerTask
@@ -32,6 +34,10 @@
  */
 
 const VALID_ROLES = ["control", "worker"];
+
+export const TIRION_MAX_REQUESTS_MIN = 1;
+export const TIRION_MAX_REQUESTS_MAX = 100;
+export const TIRION_REASONING_EFFORTS = Object.freeze(["low", "medium", "high"]);
 
 /** Most attempts per task the database allows. */
 const MAX_ATTEMPTS_LIMIT = 2;
@@ -161,6 +167,8 @@ export function loadConfig(env = process.env, options = {}) {
     heartbeatMs: optional("HEARTBEAT_MS") || "10000",
     leaseSeconds: optional("LEASE_SECONDS") || "45",
     tirionTimeoutSec: optional("TIRION_TIMEOUT_SEC") || "600",
+    tirionMaxRequests: optional("TIRION_MAX_REQUESTS") || "12",
+    tirionReasoningEffort: optional("TIRION_REASONING_EFFORT") || "low",
     maxAttempts: optional("MAX_ATTEMPTS") || "2",
     maxClaims: optional("MAX_CLAIMS") || "3",
     maxIssuesPerTask: optional("MAX_ISSUES_PER_TASK") || "5",
@@ -200,6 +208,15 @@ export function loadConfig(env = process.env, options = {}) {
     if (optional(envName) !== undefined && !isPositiveInt(raw[prop])) {
       invalid.push(envName);
     }
+  }
+
+  const maxRequests = Number(raw.tirionMaxRequests);
+  if (optional("TIRION_MAX_REQUESTS") !== undefined
+    && !(isPositiveInt(raw.tirionMaxRequests) && maxRequests >= TIRION_MAX_REQUESTS_MIN && maxRequests <= TIRION_MAX_REQUESTS_MAX)) {
+    invalid.push("TIRION_MAX_REQUESTS");
+  }
+  if (!TIRION_REASONING_EFFORTS.includes(/** @type {string} */ (raw.tirionReasoningEffort))) {
+    invalid.push("TIRION_REASONING_EFFORT");
   }
 
   // The lease must outlive the time between two heartbeats, or it expires between beats.
@@ -244,6 +261,8 @@ export function loadConfig(env = process.env, options = {}) {
     heartbeatMs: Number(raw.heartbeatMs),
     leaseSeconds: Number(raw.leaseSeconds),
     tirionTimeoutSec: Number(raw.tirionTimeoutSec),
+    tirionMaxRequests: maxRequests,
+    tirionReasoningEffort: /** @type {string} */ (raw.tirionReasoningEffort),
     maxAttempts: Number(raw.maxAttempts),
     maxClaims: Number(raw.maxClaims),
     maxIssuesPerTask: Number(raw.maxIssuesPerTask),

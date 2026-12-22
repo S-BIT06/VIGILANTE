@@ -39,6 +39,7 @@ import { redact } from "../shared/redact.js";
  * @property {{ takeovers: number, restarts: number, chaosKills: number, fenced: number }} recovery
  * @property {{ count: number, minutes: number }} quotaPauses
  * @property {{ runs: number, tokens: number, costUsd: number, byModel: Record<string, number>, fallbacks: number }} tirion
+ * @property {{ runs: number, inputTokens: number, outputTokens: number, totalTokens: number, costUsd: number, verifiedFixes: number, tokensPerFix: number|null, autofixTasks: number }} tokenUse
  * @property {number} duplicateWork Tasks with more than one finished Tirion fix run for one attempt, or more than one PR opened.
  */
 
@@ -172,6 +173,34 @@ function countTirion(events, tasks) {
 }
 
 /**
+ * Token use of the night. Runs and the input/output split come from the tirion_run events, tokens and
+ * cost from the task rows (Tirion bills failed runs too). A verified fix is a task that ended `done`:
+ * the Verifier passed it and its PR is open. A task the ESLint autofix fixed with no Tirion run at all
+ * counts as a verified fix with zero tokens, and is counted on its own.
+ * @param {EventRow[]} events
+ * @param {TaskRow[]} tasks
+ * @returns {ReportData["tokenUse"]}
+ */
+export function countTokenUse(events, tasks) {
+  const runs = ofKind(events, "tirion_run");
+  const totalTokens = tasks.reduce((sum, task) => sum + Number(task.tokens || 0), 0);
+  const verifiedFixes = tasks.filter((task) => task.status === "done").length;
+  const withRuns = new Set(runs.map((run) => String(run.task_id)));
+  const autofixed = new Set(ofKind(events, "autofix").map((event) => String(event.task_id)));
+  const autofixTasks = tasks.filter((task) => task.status === "done" && autofixed.has(String(task.id)) && !withRuns.has(String(task.id))).length;
+  return {
+    runs: runs.length,
+    inputTokens: runs.reduce((sum, run) => sum + (Number(run.detail?.tokensIn) || 0), 0),
+    outputTokens: runs.reduce((sum, run) => sum + (Number(run.detail?.tokensOut) || 0), 0),
+    totalTokens,
+    costUsd: tasks.reduce((sum, task) => sum + Number(task.cost_usd || 0), 0),
+    verifiedFixes,
+    tokensPerFix: verifiedFixes > 0 ? Math.round(totalTokens / verifiedFixes) : null,
+    autofixTasks
+  };
+}
+
+/**
  * Duplicate work after restarts: a task counts when a fix attempt produced a finished Tirion run
  * more than once (a run cut short by quota, a timeout or a lost connection does not count, as it
  * produced nothing), or when more than one pull request was opened for it. Computed, never assumed.
@@ -244,6 +273,7 @@ export async function collectReport(db, jobId) {
     },
     quotaPauses: countQuotaPauses(events),
     tirion: countTirion(events, tasks),
+    tokenUse: countTokenUse(events, tasks),
     duplicateWork: countDuplicateWork(events)
   };
 }
@@ -368,6 +398,23 @@ function tirionSection({ tirion, duplicateWork }) {
 
 /**
  * @param {ReportData} data
+ * @returns {string[]}
+ */
+function tokenUseSection({ tokenUse }) {
+  const perFix = tokenUse.tokensPerFix === null ? "n/a (no verified fix)" : String(tokenUse.tokensPerFix);
+  return [
+    "## Token use",
+    `- Tirion runs: ${tokenUse.runs}`,
+    `- Input tokens: ${tokenUse.inputTokens}`,
+    `- Output tokens: ${tokenUse.outputTokens}`,
+    `- Cost: $${tokenUse.costUsd.toFixed(4)}`,
+    `- Tokens per verified fix (${tokenUse.totalTokens} tokens, ${tokenUse.verifiedFixes} tasks done): ${perFix}`,
+    `- Tasks fixed by the ESLint autofix with zero tokens: ${tokenUse.autofixTasks}`
+  ];
+}
+
+/**
+ * @param {ReportData} data
  * @param {string|null} [summary] Text from the optional model call.
  * @returns {string} The Markdown of report.md.
  */
@@ -380,7 +427,8 @@ export function renderReport(data, summary = null) {
     pullRequestSection(data),
     needsHumanSection(data),
     recoverySection(data),
-    tirionSection(data)
+    tirionSection(data),
+    tokenUseSection(data)
   ];
   if (summary) sections.push(["## Summary (written by a model from the facts above)", summary.trim()]);
   return `${sections.map((lines) => lines.join("\n")).join("\n\n")}\n`;

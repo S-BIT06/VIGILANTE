@@ -71,6 +71,16 @@ function countChangedLines(output) {
 }
 
 /**
+ * Counts the changed lines of the task's file the way the guard does, for the autofix event.
+ * @param {{ dir: string, file: string }} args
+ * @returns {Promise<number>} Added plus removed lines; 0 for a binary file.
+ */
+export async function changedLineCount({ dir, file }) {
+  const numstat = await runGit(["diff", "--numstat", "--no-renames", "HEAD", "--", path.posix.normalize(file)], { cwd: dir });
+  return countChangedLines(numstat) ?? 0;
+}
+
+/**
  * Checks the worktree against the guard rules.
  * @param {{ dir: string, file: string, maxLines: number }} args
  * @returns {Promise<GuardResult>}

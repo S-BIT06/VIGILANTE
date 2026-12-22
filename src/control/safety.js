@@ -10,6 +10,7 @@ import { toBareRuleKey } from "../shared/sonar.js";
  * @property {readonly string[]} allow Bare rule keys that may be fixed.
  * @property {readonly string[]} deny Bare rule keys that never are.
  * @property {Readonly<Record<string, readonly string[]>>} needsHuman Rule key -> words in the message that make the fix unsafe.
+ * @property {Readonly<Record<string, readonly string[]>>} [autofix] Rule key -> ESLint core rules whose `--fix` makes the change. Absent means none.
  */
 
 /**

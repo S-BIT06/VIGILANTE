@@ -1,14 +1,17 @@
 // @ts-check
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadRules } from "../control/rules.js";
 import { testPlanFor } from "../control/testMap.js";
 import { fencedUpdate } from "../shared/db.js";
 import { redact } from "../shared/redact.js";
-import { checkDiff, GUARD_REASONS } from "./diffGuard.js";
-import { commitFile, pushBranch } from "./git.js";
+import { runAutofix } from "./autofix.js";
+import { changedLineCount, checkDiff, GUARD_REASONS } from "./diffGuard.js";
+import { commitFile, pushBranch, runGit } from "./git.js";
 import { createModelRotation, modelArgs, modelLabel } from "./modelRotation.js";
-import { removePromptFile, renderFixPrompt } from "./prompt.js";
-import { EXIT_CONNECTION_LOST, runTirion } from "./tirion.js";
+import { buildExcerpt, removePromptFile, renderFixPrompt } from "./prompt.js";
+import { EXIT_CONNECTION_LOST, leanArgs, runTirion } from "./tirion.js";
 import { DEFAULT_BASE_REF, installTirionSettings, prepareWorktree, removeWorktree } from "./worktree.js";
 
 /**
@@ -22,6 +25,7 @@ import { DEFAULT_BASE_REF, installTirionSettings, prepareWorktree, removeWorktre
  * @typedef {import("./prompt.js").PromptIssue} PromptIssue
  * @typedef {import("./tirion.js").TirionResult} TirionResult
  * @typedef {import("./diffGuard.js").GuardResult} GuardResult
+ * @typedef {import("./autofix.js").AutofixResult} AutofixResult
  */
 
 /**
@@ -46,15 +50,20 @@ import { DEFAULT_BASE_REF, installTirionSettings, prepareWorktree, removeWorktre
  * @property {(args: { repoDir: string, taskId: string|number, ticket: string|number, baseRef: string }) => Promise<{ dir: string, branch: string }>} prepareWorktree
  * @property {(dir: string) => Promise<void>} installSettings
  * @property {(dir: string) => Promise<void>} removeWorktree
- * @property {(args: { file: string, issues: PromptIssue[], testCommand: string, previousError?: string }) => Promise<string>} renderFixPrompt
+ * @property {() => Promise<Readonly<Record<string, readonly string[]>>>} loadAutofix SonarQube rule -> ESLint core rules whose --fix makes the change (config/rules.json).
+ * @property {(args: { dir: string, file: string, eslintRules: string[] }) => Promise<AutofixResult>} autofix Runs the target repo's ESLint --fix. Never throws.
+ * @property {(args: { dir: string, file: string }) => Promise<void>} restoreFile Puts the file back to the committed content.
+ * @property {(args: { dir: string, file: string }) => Promise<string>} readWorktreeFile
+ * @property {(args: { dir: string, file: string }) => Promise<number>} countChangedLines
+ * @property {(args: { file: string, issues: PromptIssue[], code: string, previousError?: string }) => Promise<string>} renderFixPrompt
  * @property {(promptPath: string) => Promise<void>} removePrompt
  * @property {(args: { promptPath: string, cwd: string, timeoutSec: number, accessArgs: string[], env: NodeJS.ProcessEnv }) => Promise<TirionResult>} runTirion
  * @property {(args: { dir: string, file: string, maxLines: number }) => Promise<GuardResult>} checkDiff
- * @property {(args: { dir: string, file: string, rules: string[], taskId: string|number, ticket: string|number }) => Promise<string>} commit
+ * @property {(args: { dir: string, file: string, rules: string[], taskId: string|number, ticket: string|number, autofix?: boolean }) => Promise<string>} commit
  * @property {(args: { dir: string, branch: string }) => Promise<void>} push
  * @property {(message: string, fields?: Record<string, any>) => void} [log]
  * @property {import("./modelRotation.js").ModelRotation|null} [models] The worker's model list. Without it Tirion uses its own default model.
- * @property {(kind: string, detail: Record<string, any>) => Promise<void>} [recordEvent] Writes an event of this task: tirion_run and model_fallback.
+ * @property {(kind: string, detail: Record<string, any>) => Promise<void>} [recordEvent] Writes an event of this task: tirion_run, model_fallback, autofix and autofix_fallback.
  */
 
 /**
@@ -118,6 +127,9 @@ export function resultForRun(run) {
   if (run.kind === "quota") return { result: "retryable", reason: "quota" };
   if (run.exitCode === EXIT_CONNECTION_LOST) return { result: "retryable", reason: "network" };
   if (run.kind === "skip") return { result: "skipped", reason: "tirion_skip" };
+  if (run.kind === "limit") {
+    return { result: "failed", reason: "request_limit", error: run.errorText || "Tirion stopped at the model request limit" };
+  }
   if (run.kind === "error") {
     return { result: "failed", reason: "tirion_error", error: run.errorText || `tirion exited with ${run.exitCode}` };
   }
@@ -242,6 +254,88 @@ async function recordAndPush(deps, { task, ticket, dir, branch, commit }) {
 }
 
 /**
+ * Commits the one changed file and pushes it. The commit message says when it was an ESLint autofix.
+ * @param {ExecutorDeps} deps
+ * @param {{ task: ExecutorTask, issues: PromptIssue[], ticket: string|number, dir: string, branch: string, autofix?: boolean }} args
+ * @returns {Promise<ExecuteResult>}
+ */
+async function commitAndPush(deps, { task, issues, ticket, dir, branch, autofix = false }) {
+  const rules = issues.map((issue) => issue.rule);
+  const commit = await deps.commit({ dir, file: task.file, rules, taskId: task.id, ticket, ...(autofix ? { autofix: true } : {}) });
+  return recordAndPush(deps, { task, ticket, dir, branch, commit });
+}
+
+/**
+ * @param {ExecutorDeps} deps
+ * @returns {Promise<Readonly<Record<string, readonly string[]>>>} Empty when the rules cannot be read: then every fix goes to Tirion.
+ */
+async function autofixMap(deps) {
+  try {
+    return await deps.loadAutofix();
+  } catch (error) {
+    deps.log?.("autofix rules unavailable", { error: messageOf(error) });
+    return {};
+  }
+}
+
+/**
+ * The autofix applies only when every issue of the task has an entry.
+ * @param {PromptIssue[]} issues
+ * @param {Readonly<Record<string, readonly string[]>>} map
+ * @returns {{ rules: string[], eslintRules: string[] }|null}
+ */
+function autofixPlan(issues, map) {
+  if (issues.length === 0) return null;
+  const rules = [...new Set(issues.map((issue) => issue.rule))];
+  /** @type {Set<string>} */
+  const eslintRules = new Set();
+  for (const rule of rules) {
+    const entry = Object.hasOwn(map, rule) ? map[rule] : undefined;
+    if (!entry || entry.length === 0) return null;
+    for (const name of entry) eslintRules.add(name);
+  }
+  return { rules, eslintRules: [...eslintRules] };
+}
+
+/**
+ * Runs ESLint --fix and the diff guard on the result.
+ * @param {ExecutorDeps} deps
+ * @param {{ task: ExecutorTask, dir: string, eslintRules: string[] }} args
+ * @returns {Promise<{ ok: true, linesChanged: number } | { ok: false, reason: string }>}
+ */
+async function applyAutofix(deps, { task, dir, eslintRules }) {
+  const run = await deps.autofix({ dir, file: task.file, eslintRules });
+  if (!run.ok) return run;
+  const guard = await deps.checkDiff({ dir, file: task.file, maxLines: deps.maxDiffLines });
+  if (!guard.ok) return guard;
+  return { ok: true, linesChanged: await deps.countChangedLines({ dir, file: task.file }) };
+}
+
+/**
+ * Free fix before Tirion (attempt 1 only). It needs every issue of the task to have an autofix entry.
+ * If the file changed and the diff guard passes, it is committed and pushed like a Tirion fix and no
+ * Tirion run is recorded. Otherwise the file is restored here, not by Tirion, and Tirion goes on.
+ * @param {ExecutorDeps} deps
+ * @param {{ task: ExecutorTask, issues: PromptIssue[], ticket: string|number, dir: string, branch: string }} args
+ * @returns {Promise<ExecuteResult|null>} Null when the task goes on to Tirion.
+ */
+async function tryAutofix(deps, { task, issues, ticket, dir, branch }) {
+  const plan = autofixPlan(issues, await autofixMap(deps));
+  if (!plan) return null;
+  const applied = await applyAutofix(deps, { task, dir, eslintRules: plan.eslintRules });
+  if (!applied.ok) {
+    await deps.restoreFile({ dir, file: task.file });
+    await note(deps, "autofix_fallback", { reason: applied.reason });
+    return null;
+  }
+  const result = await commitAndPush(deps, { task, issues, ticket, dir, branch, autofix: true });
+  if (result.result === "pushed") {
+    await note(deps, "autofix", { rules: plan.rules, eslintRules: plan.eslintRules, linesChanged: applied.linesChanged });
+  }
+  return result;
+}
+
+/**
  * @typedef {Object} RunState What the cleanup in `execute` has to remove.
  * @property {string|null} dir
  * @property {string|null} promptPath
@@ -262,7 +356,17 @@ async function runPipeline({ task, issues, ticket, attempt, previousError, deps 
   const { dir, branch } = await deps.prepareWorktree({ repoDir: deps.repoDir, taskId: task.id, ticket, baseRef });
   state.dir = dir;
   await deps.installSettings(dir);
-  state.promptPath = await deps.renderFixPrompt({ file: task.file, issues, testCommand, previousError });
+
+  if (attempt === 1) {
+    const fixed = await tryAutofix(deps, { task, issues, ticket, dir, branch });
+    if (fixed) {
+      state.keepWorktree = fixed.result === "pushed";
+      return fixed;
+    }
+  }
+
+  const code = buildExcerpt(await deps.readWorktreeFile({ dir, file: task.file }), issues.map((issue) => issue.line));
+  state.promptPath = await deps.renderFixPrompt({ file: task.file, issues, code, previousError });
 
   const run = await runWithFallback(deps, { promptPath: state.promptPath, dir, attempt, task, ticket });
   if (!run) return FENCED;
@@ -272,9 +376,7 @@ async function runPipeline({ task, issues, ticket, attempt, previousError, deps 
   const guard = await deps.checkDiff({ dir, file: task.file, maxLines: deps.maxDiffLines });
   if (!guard.ok) return resultForGuard(guard.reason);
 
-  const rules = issues.map((issue) => issue.rule);
-  const commit = await deps.commit({ dir, file: task.file, rules, taskId: task.id, ticket });
-  const result = await recordAndPush(deps, { task, ticket, dir, branch, commit });
+  const result = await commitAndPush(deps, { task, issues, ticket, dir, branch });
   state.keepWorktree = result.result === "pushed";
   return result;
 }
@@ -321,13 +423,18 @@ export function createExecutorDeps({ config, pool, repoDir = config.targetRepoDi
   const resolvedRepo = path.resolve(repoDir);
   const token = config.github.token;
   const identity = { name: config.github.botName, email: config.github.botEmail };
+  const tirionEnv = tirionEnvFrom(env);
+  /** @type {Promise<Readonly<Record<string, readonly string[]>>>|null} */
+  let autofixRules = null;
+  // Read once per process: config/rules.json does not change during a night.
+  const loadAutofixRules = () => (autofixRules ??= loadRules().then((rules) => rules.autofix ?? {}));
   return {
     repoDir: resolvedRepo,
     baseRef: DEFAULT_BASE_REF,
     timeoutSec: config.tirionTimeoutSec,
     maxDiffLines: config.maxDiffLines,
-    accessArgs: [...DEFAULT_ACCESS_ARGS],
-    tirionEnv: tirionEnvFrom(env),
+    accessArgs: [...DEFAULT_ACCESS_ARGS, ...leanArgs({ maxRequests: config.tirionMaxRequests, reasoningEffort: config.tirionReasoningEffort })],
+    tirionEnv,
     testCommandFor: async (file) => {
       const plan = await testPlanFor({ repoDir: resolvedRepo, file });
       return plan.exists ? plan.command : null;
@@ -336,6 +443,13 @@ export function createExecutorDeps({ config, pool, repoDir = config.targetRepoDi
     prepareWorktree: (args) => prepareWorktree({ ...args, token }),
     installSettings: (dir) => installTirionSettings({ dir, settingsPath }),
     removeWorktree,
+    loadAutofix: loadAutofixRules,
+    autofix: (args) => runAutofix({ ...args, env: tirionEnv }),
+    restoreFile: async ({ dir, file }) => {
+      await runGit(["checkout", "--", file], { cwd: dir });
+    },
+    readWorktreeFile: ({ dir, file }) => readFile(path.join(dir, file), "utf8"),
+    countChangedLines: changedLineCount,
     renderFixPrompt: (args) => renderFixPrompt({ ...args, secrets: [token, config.sonar.token, config.databaseUrl] }),
     removePrompt: removePromptFile,
     runTirion,

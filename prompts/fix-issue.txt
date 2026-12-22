@@ -4,12 +4,16 @@ File: {file_path}
 Issues:
 {issues}
 
+Code (current content of {file_path} around each issue, every line prefixed with its number):
+{code}
+
 Rules:
 - Change only {file_path}. Do not edit other files.
 - Make the smallest change that fixes these issues.
 - Do not refactor, rename or reformat anything else.
 - Do not explore the rest of the repository.
-- Run only the tests related to this file: {test_command}
+- The Code section is the current content of the file. Edit the file using it.
+  Read more of the file only if the excerpt is not enough.
 - If a fix is unsafe or unclear, or a line does not have this issue,
   leave that issue alone. If you change nothing at all, reply exactly:
   SKIP: <reason>

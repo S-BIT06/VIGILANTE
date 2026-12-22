@@ -64,6 +64,11 @@ function depsFactory({ outcome, seen }) {
       prepareWorktree: async () => ({ dir: "/repo/.worktrees/task-1-t1", branch: "fix/task-1-t1" }),
       installSettings: async () => {},
       removeWorktree: async () => {},
+      loadAutofix: async () => ({}),
+      autofix: async () => ({ ok: false, reason: "not used" }),
+      restoreFile: async () => {},
+      readWorktreeFile: async () => "var a = 1;\n",
+      countChangedLines: async () => 2,
       renderFixPrompt: async (args) => {
         seen.push(args);
         return "/tmp/prompt.txt";
