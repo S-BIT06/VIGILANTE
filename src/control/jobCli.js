@@ -19,6 +19,7 @@ import {
 } from "../shared/db.js";
 import { createLogger } from "../shared/logger.js";
 import { redact } from "../shared/redact.js";
+import { formatDuration, parseOutages, totalDowntimeSeconds } from "./outages.js";
 
 /**
  * The commands that drive one job (docs/ARCHITECTURE.md section 4):
@@ -28,7 +29,7 @@ import { redact } from "../shared/redact.js";
 export const USAGE = `Usage:
   npm run start -- <job>                    Start a submitted job (status running)
   npm run stop -- <job> [--reason <text>]   Stop a job (default reason: manual)
-  npm run status -- <job>                   Tasks, workers, last events, pull requests, quota pauses
+  npm run status -- <job>                   Tasks, workers, last events, pull requests, quota pauses, outages
 `;
 
 export const EXIT_OK = 0;
@@ -202,6 +203,16 @@ function formatPauses(pauses) {
 }
 
 /**
+ * @param {import("../shared/db.js").EventRow[]} events The 'outage' events of the job.
+ * @returns {string[]} One line.
+ */
+function formatOutages(events) {
+  const outages = parseOutages(events);
+  if (outages.length === 0) return ["Outages: none"];
+  return [`Outages: ${outages.length}, total downtime ${formatDuration(totalDowntimeSeconds(outages))}`];
+}
+
+/**
  * @param {Array<{ id: string, file: string, status: string, pr_url: string }>} prs
  * @returns {string[]}
  */
@@ -220,11 +231,12 @@ async function runStatus({ pool, jobId, stdout, stderr }) {
     stderr.write(`status: job ${jobId} not found\n`);
     return EXIT_FAILED;
   }
-  const [counts, workers, events, pauses, prs, spent] = await Promise.all([
+  const [counts, workers, events, pauses, outageEvents, prs, spent] = await Promise.all([
     taskCounts(pool, jobId),
     listWorkers(pool),
     recentEvents(pool, jobId, STATUS_EVENT_LIMIT),
     eventsOfKind(pool, jobId, "pause"),
+    eventsOfKind(pool, jobId, "outage"),
     listPullRequests(pool, jobId),
     jobSpend(pool, jobId)
   ]);
@@ -236,6 +248,7 @@ async function runStatus({ pool, jobId, stdout, stderr }) {
     ...formatTaskCounts(counts),
     ...formatWorkers(workers),
     ...formatPauses(pauses),
+    ...formatOutages(outageEvents),
     ...formatPullRequests(prs),
     ...formatEvents(events)
   ];

@@ -42,7 +42,7 @@ describe("control/scheduler reports of ended jobs", { skip }, () => {
   });
 
   beforeEach(async () => {
-    await db.pool.query("TRUNCATE jobs, workers, events, tasks, task_issues, plan_runs, report_runs RESTART IDENTITY CASCADE");
+    await db.pool.query("TRUNCATE jobs, workers, events, tasks, task_issues, plan_runs, report_runs, control_beat RESTART IDENTITY CASCADE");
   });
 
   /**

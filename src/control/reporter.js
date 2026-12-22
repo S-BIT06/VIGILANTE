@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getJob, listTasks } from "../shared/db.js";
 import { redact } from "../shared/redact.js";
+import { formatDuration, longestUnattendedStretch, parseOutages, toMinutes, totalDowntimeSeconds } from "./outages.js";
 
 /**
  * The Reporter (docs/ARCHITECTURE.md sections 3 and 13). It writes three files for one job:
@@ -38,6 +39,8 @@ import { redact } from "../shared/redact.js";
  * @property {Array<{ id: string, file: string, reason: string, error: string, attempts: number }>} needsHuman
  * @property {{ takeovers: number, restarts: number, chaosKills: number, fenced: number }} recovery
  * @property {{ count: number, minutes: number }} quotaPauses
+ * @property {{ list: import("./outages.js").Outage[], totalSeconds: number }} outages Times the whole machine was away, from the 'outage' events.
+ * @property {import("./outages.js").Stretch} unattended The longest span of the job's run with no outage.
  * @property {{ runs: number, tokens: number, costUsd: number, byModel: Record<string, number>, fallbacks: number }} tirion
  * @property {{ runs: number, inputTokens: number, outputTokens: number, totalTokens: number, costUsd: number, verifiedFixes: number, tokensPerFix: number|null, autofixTasks: number }} tokenUse
  * @property {number} duplicateWork Tasks with more than one finished Tirion fix run for one attempt, or more than one PR opened.
@@ -230,6 +233,21 @@ export function countDuplicateWork(events) {
 }
 
 /**
+ * The run of a job: from the later of its window start and its start, to the earlier of its window
+ * end and the moment it stopped (a job that never stopped runs to its window end).
+ * @param {JobRow} job
+ * @param {EventRow[]} events
+ * @returns {{ start: Date, end: Date }}
+ */
+function runSpan(job, events) {
+  const started = ofKind(events, "job_start")[0];
+  const stopped = ofKind(events, "job_stopped").at(-1);
+  const start = started && new Date(started.at) > job.window_start ? new Date(started.at) : job.window_start;
+  const end = stopped && new Date(stopped.at) < job.window_end ? new Date(stopped.at) : job.window_end;
+  return { start, end };
+}
+
+/**
  * @param {TaskRow[]} tasks
  * @returns {Record<string, number>}
  */
@@ -252,6 +270,8 @@ export async function collectReport(db, jobId) {
   if (!job) throw new Error(`Job ${jobId} not found`);
   const [tasks, events, issues] = await Promise.all([listTasks(db, jobId), loadEvents(db, jobId), loadIssues(db, jobId)]);
   const { rules, totals } = countIssues(issues);
+  const outages = parseOutages(events);
+  const span = runSpan(job, events);
   return {
     job,
     tasks,
@@ -272,6 +292,8 @@ export async function collectReport(db, jobId) {
       fenced: ofKind(events, "fenced").length
     },
     quotaPauses: countQuotaPauses(events),
+    outages: { list: outages, totalSeconds: totalDowntimeSeconds(outages) },
+    unattended: longestUnattendedStretch(span.start, span.end, outages),
     tirion: countTirion(events, tasks),
     tokenUse: countTokenUse(events, tasks),
     duplicateWork: countDuplicateWork(events)
@@ -380,6 +402,34 @@ function recoverySection({ recovery, quotaPauses }) {
  * @param {ReportData} data
  * @returns {string[]}
  */
+function outagesSection({ outages }) {
+  const stamp = (/** @type {Date} */ date) => `${formatUtcStamp(date)} / ${formatIstStamp(date)} IST`;
+  const lines = outages.list.map((outage) => `- ${stamp(outage.from)} to ${stamp(outage.to)}: ${toMinutes(outage.seconds)} minutes`);
+  return [
+    "## Outages",
+    ...(lines.length > 0 ? lines : ["None."]),
+    "",
+    `Total downtime: ${toMinutes(outages.totalSeconds)} minutes (${outages.list.length} outages)`
+  ];
+}
+
+/**
+ * @param {ReportData} data
+ * @returns {string[]}
+ */
+function unattendedSection({ unattended }) {
+  const stamp = (/** @type {Date} */ date) => `${formatUtcStamp(date)} / ${formatIstStamp(date)} IST`;
+  return [
+    "## Longest unattended stretch",
+    `- ${formatDuration(unattended.seconds)} (${toMinutes(unattended.seconds)} minutes), from ${stamp(unattended.from)} to ${stamp(unattended.to)}`,
+    "- The longest span of the run with no outage in it: the span the 6-hour rule is judged on."
+  ];
+}
+
+/**
+ * @param {ReportData} data
+ * @returns {string[]}
+ */
 function tirionSection({ tirion, duplicateWork }) {
   const models = Object.entries(tirion.byModel)
     .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -427,6 +477,8 @@ export function renderReport(data, summary = null) {
     pullRequestSection(data),
     needsHumanSection(data),
     recoverySection(data),
+    outagesSection(data),
+    unattendedSection(data),
     tirionSection(data),
     tokenUseSection(data)
   ];
@@ -448,10 +500,11 @@ function timelineLine(event) {
 /**
  * @param {EventRow[]} events
  * @param {JobRow} job
- * @returns {string} The Markdown of timeline.md: one line per event.
+ * @returns {string} The Markdown of timeline.md: one line per event, in time order (events of one instant keep their order).
  */
 export function renderTimeline(events, job) {
-  const lines = events.map(timelineLine);
+  const inTimeOrder = [...events].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+  const lines = inTimeOrder.map(timelineLine);
   return `# Timeline: job ${job.id}\n\n${lines.length > 0 ? lines.join("\n") : "No events."}\n`;
 }
 

@@ -137,7 +137,7 @@ describe("shared/config optional and cross-checked settings", () => {
     const blanks = {
       JOB_WINDOW_TZ: "", HEARTBEAT_MS: " ", LEASE_SECONDS: "  ", TIRION_TIMEOUT_SEC: "", MAX_ATTEMPTS: " ", TIRION_MAX_REQUESTS: " ", TIRION_REASONING_EFFORT: "",
       MAX_CLAIMS: "", MAX_ISSUES_PER_TASK: " ", MAX_DIFF_LINES: "", IDLE_SLEEP_MS: "  ", ANALYSIS_POLL_MS: "",
-      PR_INTERVAL_MS: " ", OMEGA_HARNESS_DIR: " ", SONAR_HOST_URL: "", GITHUB_BOT_NAME: " ", GITHUB_BOT_EMAIL: "",
+      PR_INTERVAL_MS: " ", OUTAGE_SECONDS: " ", OMEGA_HARNESS_DIR: " ", SONAR_HOST_URL: "", GITHUB_BOT_NAME: " ", GITHUB_BOT_EMAIL: "",
       GITHUB_OWNER: " ", BUDGET_USD: " ", RUNS_DIR: "", TARGET_REPO_DIR: " ", TIRION_MODELS: " "
     };
     const blank = loadConfig({ ...base, ...blanks });
@@ -173,6 +173,16 @@ describe("shared/config optional and cross-checked settings", () => {
     }
     for (const bad of ["max", "off", "LOW", "ultra", "x"]) {
       assert.equal(failure({ TIRION_REASONING_EFFORT: bad }), "Invalid configuration: TIRION_REASONING_EFFORT", bad);
+    }
+  });
+
+  it("defaults OUTAGE_SECONDS to 120 and accepts 60 to 86400 only, without the value", () => {
+    assert.equal(loadConfig(base).outageSeconds, 120);
+    assert.equal(loadConfig({ ...base, OUTAGE_SECONDS: "60" }).outageSeconds, 60);
+    assert.equal(loadConfig({ ...base, OUTAGE_SECONDS: "86400" }).outageSeconds, 86_400);
+    assert.equal(loadConfig({ ...base, OUTAGE_SECONDS: "300" }, { role: "control" }).outageSeconds, 300);
+    for (const bad of ["59", "86401", "0", "-120", "1.5", "abc", "1e5"]) {
+      assert.equal(failure({ OUTAGE_SECONDS: bad }), "Invalid configuration: OUTAGE_SECONDS", bad);
     }
   });
 

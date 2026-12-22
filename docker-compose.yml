@@ -18,5 +18,104 @@ services:
       retries: 10
       start_period: 5s
 
+  # The night itself: `docker compose --profile night up -d --build`. Without the profile, only
+  # PostgreSQL starts. Each long-running service restarts by itself (after a crash, a kill or a
+  # reboot of the machine, once Docker is up), and waits for a healthy PostgreSQL and a finished
+  # migration. stop_grace_period is the worker's 60 s grace period plus 10 s.
+  migrate:
+    profiles: ["night"]
+    build: .
+    image: sharik-layla:night
+    command: ["migrate"]
+    restart: on-failure
+    init: true
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  control:
+    profiles: ["night"]
+    build: .
+    image: sharik-layla:night
+    command: ["control"]
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 70s
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
+      WORKER_ID: control
+      TARGET_REPO_DIR: /data/target
+      RUNS_DIR: /app/runs
+      TIRION_HOME: /home/node/tirion-home
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./runs:/app/runs
+      - control_target:/data/target
+      - control_tirion:/home/node/tirion-home
+
+  worker-a:
+    profiles: ["night"]
+    build: .
+    image: sharik-layla:night
+    command: ["worker"]
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 70s
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
+      WORKER_ID: worker-a
+      TARGET_REPO_DIR: /data/target
+      RUNS_DIR: /app/runs
+      TIRION_HOME: /home/node/tirion-home
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./runs:/app/runs
+      - worker_a_target:/data/target
+      - worker_a_tirion:/home/node/tirion-home
+
+  worker-b:
+    profiles: ["night"]
+    build: .
+    image: sharik-layla:night
+    command: ["worker"]
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 70s
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
+      WORKER_ID: worker-b
+      TARGET_REPO_DIR: /data/target
+      RUNS_DIR: /app/runs
+      TIRION_HOME: /home/node/tirion-home
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./runs:/app/runs
+      - worker_b_target:/data/target
+      - worker_b_tirion:/home/node/tirion-home
+
 volumes:
   sharik_layla_pgdata:
+  control_target:
+  control_tirion:
+  worker_a_target:
+  worker_a_tirion:
+  worker_b_target:
+  worker_b_tirion:

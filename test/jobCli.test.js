@@ -88,7 +88,7 @@ describe("control/jobCli with a database", { skip }, () => {
   });
 
   beforeEach(async () => {
-    await db.pool.query("TRUNCATE jobs, workers, events, tasks, task_issues, plan_runs RESTART IDENTITY CASCADE");
+    await db.pool.query("TRUNCATE jobs, workers, events, tasks, task_issues, plan_runs, control_beat RESTART IDENTITY CASCADE");
   });
 
   /**
@@ -199,10 +199,19 @@ describe("control/jobCli with a database", { skip }, () => {
     const id = await submitted();
     const result = await run(["status", id]);
     assert.equal(result.code, EXIT_OK);
-    for (const line of [`Job ${id} bot/async: submitted`, "Budget: $5.00, spent $0.0000", "Tasks: none yet", "Workers: none registered", "Quota pauses: none", "Pull requests: none", "Last events: none"]) {
+    for (const line of [`Job ${id} bot/async: submitted`, "Budget: $5.00, spent $0.0000", "Tasks: none yet", "Workers: none registered", "Quota pauses: none", "Outages: none", "Pull requests: none", "Last events: none"]) {
       assert.ok(result.out.includes(line), line);
     }
     assert.match((await run(["status", "999999"])).err, /^status: job 999999 not found$/m);
+  });
+
+  it("status shows one line with the number of outages and the total downtime", async () => {
+    const id = await submitted();
+    await recordEvent(db.pool, { jobId: id, worker: "control", kind: "outage", detail: { from: "2026-12-20T19:00:00.000Z", to: "2026-12-20T19:30:00.000Z", seconds: 1800 } });
+    await recordEvent(db.pool, { jobId: id, worker: "control", kind: "outage", detail: { from: "2026-12-20T22:00:00.000Z", to: "2026-12-20T23:12:00.000Z", seconds: 4320 } });
+    const { out } = await run(["status", id]);
+    assert.ok(out.includes("Outages: 2, total downtime 1 h 42 min\n"), out);
+    assert.equal(out.split("\n").filter((line) => line.startsWith("Outages:")).length, 1);
   });
 
   it("status shows counts by status and step, workers, pauses, pull requests, the last 10 events and the stop reason", async () => {
