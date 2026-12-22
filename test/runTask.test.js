@@ -193,6 +193,22 @@ describe("worker/runTask: attempts", () => {
     assert.equal(calls, 2);
   });
 
+  it("a run stopped by the request limit is an ordinary failed fix: it uses the attempt and is repaired", async () => {
+    let calls = 0;
+    const execute = /** @type {import("../src/worker/runTask.js").RunTaskDeps["execute"]} */ (async () => {
+      calls += 1;
+      return calls === 1
+        ? { result: "failed", reason: "request_limit", error: "model request limit reached" }
+        : { result: "failed", reason: "request_limit", error: "model request limit reached again" };
+    });
+    const t = setup({}, { execute });
+    const result = await t.run();
+    assert.deepEqual(result, { outcome: "needs_human", reason: "request_limit" });
+    assert.equal(t.store.row.attempts, 2);
+    assert.equal(calls, 2);
+    assert.ok(!kinds(t.events).includes("pause"), "never treated as quota");
+  });
+
   it("a Tirion error is not a judgement: no attempt is used", async () => {
     const execute = /** @type {import("../src/worker/runTask.js").RunTaskDeps["execute"]} */ (async () => ({
       result: "failed", reason: "tirion_error", error: "tirion crashed"

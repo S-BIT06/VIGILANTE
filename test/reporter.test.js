@@ -9,6 +9,7 @@ import { createJob, setJobStatus } from "../src/shared/db.js";
 import {
   collectReport,
   countDuplicateWork,
+  countTokenUse,
   formatIstStamp,
   formatUtcStamp,
   renderEventsJsonl,
@@ -77,6 +78,87 @@ describe("control/reporter countDuplicateWork", () => {
       ]),
       2
     );
+  });
+});
+
+/** @param {string} id @param {string} status @param {number} tokens @param {number|string} cost @returns {any} */
+function taskRow(id, status, tokens, cost) {
+  return { id, status, tokens, cost_usd: cost };
+}
+
+describe("control/reporter countTokenUse and the Token use section", () => {
+  const tasks = [
+    taskRow("1", "done", 1200, "0.5000"),
+    taskRow("2", "done", 0, "0"),
+    taskRow("3", "needs_human", 800, "0.2500"),
+    taskRow("4", "done", 300, "0.1"),
+    taskRow("5", "queued", 0, "0")
+  ];
+  const events = [
+    event(1, "tirion_run", { kind: "ok", attempt: 1, tokensIn: 1000, tokensOut: 200, costUsd: 0.5 }),
+    event(3, "tirion_run", { kind: "ok", attempt: 1, tokensIn: 500, tokensOut: 100, costUsd: 0.1 }),
+    event(3, "tirion_run", { kind: "error", attempt: 2, tokensIn: 150, tokensOut: 50, costUsd: 0.15 }),
+    event(4, "tirion_run", { kind: "ok", attempt: 2, tokensIn: 250, tokensOut: 50, costUsd: 0.1 }),
+    event(2, "autofix", { rules: ["S3504"], eslintRules: ["no-var"], linesChanged: 2 }),
+    // Autofixed first, then repaired by Tirion: it used tokens, so it is not a zero-token fix.
+    event(4, "autofix", { rules: ["S3504"], eslintRules: ["no-var"], linesChanged: 2 }),
+    // Autofixed but the Verifier failed it and nothing fixed it: not a fix.
+    event(3, "autofix", { rules: ["S3504"], eslintRules: ["no-var"], linesChanged: 2 }),
+    { task_id: null, kind: "worker_start", detail: {} }
+  ];
+
+  it("counts runs, input and output tokens, cost, tokens per verified fix and zero-token autofix tasks", () => {
+    const use = countTokenUse(events, tasks);
+    assert.equal(use.runs, 4);
+    assert.equal(use.inputTokens, 1900);
+    assert.equal(use.outputTokens, 400);
+    assert.equal(use.totalTokens, 2300);
+    assert.ok(Math.abs(use.costUsd - 0.85) < 1e-9);
+    assert.equal(use.verifiedFixes, 3);
+    assert.equal(use.tokensPerFix, 767);
+    assert.equal(use.autofixTasks, 1);
+  });
+
+  it("has no tokens per fix when nothing was verified, and ignores events without token details", () => {
+    const use = countTokenUse([event(1, "tirion_run", { kind: "ok" })], [taskRow("1", "needs_human", 10, "0.01")]);
+    assert.deepEqual(use, { runs: 1, inputTokens: 0, outputTokens: 0, totalTokens: 10, costUsd: 0.01, verifiedFixes: 0, tokensPerFix: null, autofixTasks: 0 });
+    assert.deepEqual(countTokenUse([], []), { runs: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0, costUsd: 0, verifiedFixes: 0, tokensPerFix: null, autofixTasks: 0 });
+  });
+
+  /** @param {ReturnType<typeof countTokenUse>} tokenUse */
+  const render = (tokenUse) =>
+    renderReport(/** @type {any} */ ({
+      job: { id: "1", repo: "owner/async", window_start: WINDOW_START, window_end: WINDOW_END, status: "stopped", stop_reason: null, budget_usd: 10 },
+      tasks: [],
+      tasksByStatus: {},
+      rules: {},
+      issueTotals: { found: 0, verifiedFixed: 0, deferred: 0 },
+      pullRequests: [],
+      needsHuman: [],
+      recovery: { takeovers: 0, restarts: 0, chaosKills: 0, fenced: 0 },
+      quotaPauses: { count: 0, minutes: 0 },
+      tirion: { runs: tokenUse.runs, tokens: tokenUse.totalTokens, costUsd: tokenUse.costUsd, byModel: {}, fallbacks: 0 },
+      tokenUse,
+      duplicateWork: 0
+    }));
+
+  it("renders the Token use section with every measure", () => {
+    const text = render(countTokenUse(events, tasks));
+    for (const expected of [
+      "## Token use",
+      "- Tirion runs: 4",
+      "- Input tokens: 1900",
+      "- Output tokens: 400",
+      "- Cost: $0.8500",
+      "- Tokens per verified fix (2300 tokens, 3 tasks done): 767",
+      "- Tasks fixed by the ESLint autofix with zero tokens: 1"
+    ]) {
+      assert.ok(text.includes(expected), `missing: ${expected}`);
+    }
+  });
+
+  it("says n/a for tokens per fix when there was no verified fix", () => {
+    assert.match(render(countTokenUse([], [])), /- Tokens per verified fix \(0 tokens, 0 tasks done\): n\/a \(no verified fix\)\n/);
   });
 });
 
@@ -206,6 +288,8 @@ function suite(databaseUrl) {
         "- Tirion runs: 4 (claude_code:m1: 1, default: 1, gemini:m2: 2)",
         "- Tokens: 2000",
         "- Cost: $0.7500",
+        "## Token use",
+        "- Tirion runs: 4",
         "Duplicate work after restarts: 1"
       ]) {
         assert.ok(text.includes(expected), `missing: ${expected}`);

@@ -14,7 +14,8 @@ const execFileAsync = promisify(execFile);
  */
 
 /**
- * @typedef {"ok" | "skip" | "quota" | "error"} RunKind
+ * @typedef {"ok" | "skip" | "quota" | "limit" | "error"} RunKind
+ * "limit": Tirion stopped at --max-model-requests. It is an ordinary failed fix, never quota.
  */
 
 /**
@@ -49,6 +50,26 @@ const STDERR_KEEP_CHARS = 8000;
 const ERROR_TEXT_MAX_CHARS = 2000;
 /** Text Google and Tirion use for an exhausted quota (see test/fixtures/tirion-quota.*). */
 const QUOTA_TEXT = /RESOURCE_EXHAUSTED|exceeded your current quota|quota exceeded|too many requests|rate.?limit|\b429\b/i;
+/** Text of a run that stopped at its own --max-model-requests limit. */
+const REQUEST_LIMIT_TEXT = /model[ _-]requests?[ _-]limit|request[ _-]limit|max(?:imum)?[ _-]model[ _-]requests?/i;
+const PROVIDER_QUOTA_TEXT = /RESOURCE_EXHAUSTED|\b429\b/;
+
+/**
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function looksLikeRequestLimit(text) {
+  return REQUEST_LIMIT_TEXT.test(text) && !PROVIDER_QUOTA_TEXT.test(text);
+}
+
+/**
+ * The arguments of a lean run, added after the access arguments (docs/tirion-help/cli.txt).
+ * @param {{ maxRequests: number, reasoningEffort: string }} settings
+ * @returns {string[]}
+ */
+export function leanArgs({ maxRequests, reasoningEffort }) {
+  return ["--no-subagents", "--no-memory-auto-save", "--max-model-requests", String(maxRequests), "--reasoning-effort", reasoningEffort];
+}
 
 /**
  * @param {string} text
@@ -190,6 +211,7 @@ export function classifyRun({ exitCode, timedOut, summary, stderr }) {
   if (exitCode === 0 && summary.outcome === "completed") {
     return summary.finalText.trimStart().startsWith(SKIP_PREFIX) ? "skip" : "ok";
   }
+  if (!summary.quotaEvent && [summary.failure, stderr, summary.outcome ?? ""].some(looksLikeRequestLimit)) return "limit";
   if (summary.quotaEvent || looksLikeQuota(summary.failure) || looksLikeQuota(stderr)) return "quota";
   return "error";
 }

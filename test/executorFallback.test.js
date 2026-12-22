@@ -60,6 +60,11 @@ function setup(overrides = {}) {
     prepareWorktree: async () => ({ dir: "/repo/.worktrees/t", branch: "fix/task-7-t70" }),
     installSettings: async () => {},
     removeWorktree: async () => {},
+    loadAutofix: async () => ({}),
+    autofix: async () => ({ ok: false, reason: "not used" }),
+    restoreFile: async () => {},
+    readWorktreeFile: async () => "var a = 1;\n",
+    countChangedLines: async () => 2,
     renderFixPrompt: async () => "/tmp/prompt.txt",
     removePrompt: async () => {},
     runTirion: async ({ accessArgs }) => {

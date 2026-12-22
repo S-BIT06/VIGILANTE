@@ -135,7 +135,7 @@ describe("shared/config optional and cross-checked settings", () => {
 
   it("treats every other blank optional setting as not set", () => {
     const blanks = {
-      JOB_WINDOW_TZ: "", HEARTBEAT_MS: " ", LEASE_SECONDS: "  ", TIRION_TIMEOUT_SEC: "", MAX_ATTEMPTS: " ",
+      JOB_WINDOW_TZ: "", HEARTBEAT_MS: " ", LEASE_SECONDS: "  ", TIRION_TIMEOUT_SEC: "", MAX_ATTEMPTS: " ", TIRION_MAX_REQUESTS: " ", TIRION_REASONING_EFFORT: "",
       MAX_CLAIMS: "", MAX_ISSUES_PER_TASK: " ", MAX_DIFF_LINES: "", IDLE_SLEEP_MS: "  ", ANALYSIS_POLL_MS: "",
       PR_INTERVAL_MS: " ", OMEGA_HARNESS_DIR: " ", SONAR_HOST_URL: "", GITHUB_BOT_NAME: " ", GITHUB_BOT_EMAIL: "",
       GITHUB_OWNER: " ", BUDGET_USD: " ", RUNS_DIR: "", TARGET_REPO_DIR: " ", TIRION_MODELS: " "
@@ -151,6 +151,29 @@ describe("shared/config optional and cross-checked settings", () => {
     assert.equal(failure({ HEARTBEAT_MS: "4000", LEASE_SECONDS: "4" }), "Invalid configuration: HEARTBEAT_MS");
     assert.equal(loadConfig({ ...base, HEARTBEAT_MS: "44999" }).heartbeatMs, 44999);
     assert.equal(loadConfig({ ...base, HEARTBEAT_MS: "4999", LEASE_SECONDS: "5" }).heartbeatMs, 4999);
+  });
+
+  it("defaults the lean Tirion settings to 12 requests and low reasoning", () => {
+    const config = loadConfig(base);
+    assert.equal(config.tirionMaxRequests, 12);
+    assert.equal(config.tirionReasoningEffort, "low");
+  });
+
+  it("accepts TIRION_MAX_REQUESTS from 1 to 100 and rejects everything else, without the value", () => {
+    assert.equal(loadConfig({ ...base, TIRION_MAX_REQUESTS: "1" }).tirionMaxRequests, 1);
+    assert.equal(loadConfig({ ...base, TIRION_MAX_REQUESTS: "100" }).tirionMaxRequests, 100);
+    for (const bad of ["0", "101", "-1", "1.5", "abc", "1e3", "1000"]) {
+      assert.equal(failure({ TIRION_MAX_REQUESTS: bad }), "Invalid configuration: TIRION_MAX_REQUESTS", bad);
+    }
+  });
+
+  it("accepts TIRION_REASONING_EFFORT low, medium or high and rejects everything else, without the value", () => {
+    for (const effort of ["low", "medium", "high"]) {
+      assert.equal(loadConfig({ ...base, TIRION_REASONING_EFFORT: effort }).tirionReasoningEffort, effort);
+    }
+    for (const bad of ["max", "off", "LOW", "ultra", "x"]) {
+      assert.equal(failure({ TIRION_REASONING_EFFORT: bad }), "Invalid configuration: TIRION_REASONING_EFFORT", bad);
+    }
   });
 
   it("rejects MAX_ATTEMPTS above 2, without the value", () => {

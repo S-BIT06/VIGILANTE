@@ -30,14 +30,24 @@ function isNeedsHumanMap(value) {
 }
 
 /**
+ * @param {unknown} value
+ * @returns {boolean} A map from a bare SonarQube rule key to a non-empty list of ESLint rule names.
+ */
+function isAutofixMap(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return Object.entries(value).every(([rule, eslintRules]) => !rule.includes(":") && isStringList(eslintRules) && eslintRules.length > 0);
+}
+
+/**
  * Reads config/rules.json. Rules are bare keys ("S3504"); the Sonar client adds the "javascript:" prefix.
  * @param {string} [filePath]
  * @returns {Promise<import("./safety.js").Rules>}
  */
 export async function loadRules(filePath = DEFAULT_RULES_PATH) {
   const parsed = JSON.parse(await readFile(filePath, "utf8"));
-  if (!isBareKeyList(parsed.allow) || !isBareKeyList(parsed.deny) || !isNeedsHumanMap(parsed.needsHuman)) {
-    throw new Error(`Invalid rules file ${filePath}: expected allow, deny and needsHuman with bare rule keys`);
+  const autofix = parsed.autofix === undefined ? {} : parsed.autofix;
+  if (!isBareKeyList(parsed.allow) || !isBareKeyList(parsed.deny) || !isNeedsHumanMap(parsed.needsHuman) || !isAutofixMap(autofix)) {
+    throw new Error(`Invalid rules file ${filePath}: expected allow, deny, needsHuman and autofix with bare rule keys`);
   }
-  return Object.freeze({ allow: parsed.allow, deny: parsed.deny, needsHuman: parsed.needsHuman });
+  return Object.freeze({ allow: parsed.allow, deny: parsed.deny, needsHuman: parsed.needsHuman, autofix });
 }

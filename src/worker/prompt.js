@@ -22,7 +22,7 @@ import { redact } from "../shared/redact.js";
  * @typedef {Object} RenderOptions
  * @property {string} file Path of the file to fix, relative to the repo root.
  * @property {PromptIssue[]} issues
- * @property {string} testCommand
+ * @property {string} code Excerpt of the file around the issues, from buildExcerpt.
  * @property {string} [previousError] Output of the failed first attempt (repair attempt only).
  * @property {string[]} [secrets] Extra values to mask in previousError.
  * @property {string} [templatePath] Replaces prompts/fix-issue.txt, for tests.
@@ -31,6 +31,9 @@ import { redact } from "../shared/redact.js";
 
 export const DEFAULT_TEMPLATE_PATH = fileURLToPath(new URL("../../prompts/fix-issue.txt", import.meta.url));
 export const PREVIOUS_ERROR_MAX_LINES = 15;
+export const EXCERPT_CONTEXT_LINES = 3;
+export const EXCERPT_MAX_LINES = 120;
+const NO_EXCERPT = "(no lines to show: read the file)";
 const PROMPT_FILE_NAME = "prompt.txt";
 
 /**
@@ -62,12 +65,40 @@ export function repairSection(previousError, secrets = []) {
 }
 
 /**
+ * The part of a file Tirion needs: 3 lines before and after each issue line, overlapping ranges
+ * merged, every line prefixed with its number. At most 120 lines are kept: when there are more, the
+ * lines furthest from any issue are cut first (nearer ones, and the earlier line on a tie, stay).
+ * @param {string} content The whole file.
+ * @param {number[]} issueLines 1-based line numbers; one past the end of the file is ignored.
+ * @param {{ context?: number, maxLines?: number }} [options]
+ * @returns {string} Lines like `12: const a = 1;`, joined with newlines. Empty when no issue line is in the file.
+ */
+export function buildExcerpt(content, issueLines, { context = EXCERPT_CONTEXT_LINES, maxLines = EXCERPT_MAX_LINES } = {}) {
+  const lines = content.split(/\r?\n/);
+  if (lines.at(-1) === "") lines.pop();
+  const anchors = [...new Set(issueLines)].filter((line) => Number.isInteger(line) && line >= 1 && line <= lines.length);
+  /** @type {Map<number, number>} line number -> distance to the nearest issue line */
+  const distance = new Map();
+  for (const anchor of anchors) {
+    for (let n = Math.max(1, anchor - context); n <= Math.min(lines.length, anchor + context); n += 1) {
+      distance.set(n, Math.min(distance.get(n) ?? Infinity, Math.abs(n - anchor)));
+    }
+  }
+  const kept = [...distance.entries()]
+    .sort(([lineA, distA], [lineB, distB]) => distA - distB || lineA - lineB)
+    .slice(0, maxLines)
+    .map(([line]) => line)
+    .sort((a, b) => a - b);
+  return kept.map((line) => `${line}: ${lines[line - 1]}`).join("\n");
+}
+
+/**
  * Builds the prompt text. Placeholders are replaced in one pass, so a value that contains
  * a placeholder (a file called {issues}, say) is never expanded again.
  * @param {RenderOptions} options
  * @returns {Promise<string>}
  */
-export async function renderFixPromptText({ file, issues, testCommand, previousError, secrets = [], templatePath = DEFAULT_TEMPLATE_PATH }) {
+export async function renderFixPromptText({ file, issues, code, previousError, secrets = [], templatePath = DEFAULT_TEMPLATE_PATH }) {
   if (issues.length === 0) {
     throw new Error("renderFixPrompt needs at least one issue");
   }
@@ -76,9 +107,9 @@ export async function renderFixPromptText({ file, issues, testCommand, previousE
   const values = {
     file_path: file,
     issues: issues.map(formatIssue).join("\n"),
-    test_command: testCommand
+    code: code.trim() === "" ? NO_EXCERPT : code
   };
-  const text = template.replaceAll(/\{(file_path|issues|test_command)\}/g, (_match, key) => values[key]);
+  const text = template.replaceAll(/\{(file_path|issues|code)\}/g, (_match, key) => values[key]);
   if (!previousError) return text;
   return `${text}\n${repairSection(previousError, secrets)}`;
 }

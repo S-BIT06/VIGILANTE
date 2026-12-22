@@ -10,6 +10,7 @@ import { createExecutorDeps, execute, resultForRun, tirionEnvFrom } from "../src
 const ISSUES = [{ rule: "S3504", rule_name: "var to let or const", line: 3, message: "Unexpected var." }];
 const TASK = { id: 7, file: "lib/map.js", commit: null, tokens: 100, cost_usd: "0.5" };
 const COMMIT = "a".repeat(40);
+const FILE_TEXT = "const a = 1;\nconst b = 2;\nvar c = 3;\nconst d = 4;\n";
 
 /** @type {import("../src/worker/tirion.js").TirionResult} */
 const OK_RUN = {
@@ -58,6 +59,14 @@ function fakeDeps(overrides = {}) {
     removeWorktree: async (dir) => {
       calls.push(["removeWorktree", dir]);
     },
+    loadAutofix: async () => ({}),
+    autofix: async () => ({ ok: false, reason: "not used" }),
+    restoreFile: async () => {},
+    readWorktreeFile: async (args) => {
+      calls.push(["readWorktreeFile", args]);
+      return FILE_TEXT;
+    },
+    countChangedLines: async () => 2,
     renderFixPrompt: async (args) => {
       calls.push(["renderFixPrompt", args]);
       return "/tmp/prompt/prompt.txt";
@@ -110,6 +119,7 @@ describe("worker/executor execute: the happy path", () => {
       "fencedUpdate", // step fixing
       "prepareWorktree",
       "installSettings",
+      "readWorktreeFile",
       "renderFixPrompt",
       "runTirion",
       "fencedUpdate", // tokens and cost
@@ -134,9 +144,10 @@ describe("worker/executor execute: the happy path", () => {
     assert.deepEqual(byName.renderFixPrompt, {
       file: "lib/map.js",
       issues: ISSUES,
-      testCommand: "npx mocha test/map.js",
+      code: "1: const a = 1;\n2: const b = 2;\n3: var c = 3;\n4: const d = 4;",
       previousError: "tests failed"
     });
+    assert.deepEqual(byName.readWorktreeFile, { dir: "/repo/.worktrees/task-7-t70", file: "lib/map.js" });
     assert.deepEqual(byName.runTirion, {
       promptPath: "/tmp/prompt/prompt.txt",
       cwd: "/repo/.worktrees/task-7-t70",
@@ -192,6 +203,16 @@ describe("worker/executor execute: results without a fix", () => {
       assert.ok(!names(calls).includes("checkDiff"), reason);
       assert.ok(names(calls).includes("removeWorktree"), reason);
     }
+  });
+
+  it("maps a run stopped by the request limit to a failed fix, never to quota", async () => {
+    const { deps, calls } = fakeDeps({ runTirion: async () => ({ ...OK_RUN, kind: "limit", exitCode: 1, errorText: "model request limit reached" }) });
+    assert.deepEqual(await run(deps), { result: "failed", reason: "request_limit", error: "model request limit reached" });
+    assert.ok(!names(calls).includes("checkDiff"));
+    assert.ok(names(calls).includes("removeWorktree"));
+
+    const plain = fakeDeps({ runTirion: async () => ({ ...OK_RUN, kind: "limit", exitCode: 1, errorText: "" }) });
+    assert.deepEqual(await run(plain.deps), { result: "failed", reason: "request_limit", error: "Tirion stopped at the model request limit" });
   });
 
   it("maps a Tirion error to failed with the masked error text", async () => {
@@ -355,7 +376,12 @@ describe("worker/executor createExecutorDeps", () => {
       assert.equal(deps.baseRef, "origin/main");
       assert.equal(deps.timeoutSec, 600);
       assert.equal(deps.maxDiffLines, 30);
-      assert.deepEqual(deps.accessArgs, ["--access", "workspace"]);
+      assert.deepEqual(deps.accessArgs, [
+        "--access", "workspace",
+        "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "12", "--reasoning-effort", "low"
+      ]);
+      assert.deepEqual(await deps.loadAutofix(), { S3504: ["no-var", "prefer-const"] });
+      assert.equal(await deps.readWorktreeFile({ dir: repoDir, file: "test/map.js" }), "");
       assert.deepEqual(deps.tirionEnv, { PATH: "/bin", TIRION_TRUST_WORKSPACE_PERMISSIONS: "1" });
       assert.equal(await deps.testCommandFor("lib/map.js"), "npx mocha test/map.js");
       assert.equal(await deps.testCommandFor("lib/other.js"), "npx mocha");

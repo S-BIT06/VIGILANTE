@@ -57,7 +57,7 @@ import { branchName } from "./worktree.js";
 export const BACKOFF_START_SEC = 30;
 export const BACKOFF_MAX_SEC = 15 * 60;
 /** Executor failures that are a judgement on the fix itself and therefore use an attempt. */
-export const JUDGED_EXECUTOR_REASONS = Object.freeze(["diff_guard", "empty_diff"]);
+export const JUDGED_EXECUTOR_REASONS = Object.freeze(["diff_guard", "empty_diff", "request_limit"]);
 const TRANSIENT_ERROR = new RegExp(`${NETWORK_ERROR.source}|rate limit|error connecting|HTTP 5\\d\\d|temporarily unavailable`, "i");
 const ERROR_MAX_CHARS = 2000;
 

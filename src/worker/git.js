@@ -74,28 +74,30 @@ export function assertSafeRef(name, value) {
 
 /**
  * Commit message format from the design doc.
- * @param {{ rules: string[], file: string, taskId: string|number, ticket: string|number }} args
+ * An ESLint autofix says so in the subject, so a reviewer can tell it from a Tirion fix.
+ * @param {{ rules: string[], file: string, taskId: string|number, ticket: string|number, autofix?: boolean }} args
  * @returns {string}
  */
-export function commitMessage({ rules, file, taskId, ticket }) {
+export function commitMessage({ rules, file, taskId, ticket, autofix = false }) {
   const unique = [...new Set(rules)].sort((a, b) => a.localeCompare(b));
-  return `fix(sonar): ${unique.join(", ")} in ${file} [task ${taskId}, ticket ${ticket}]`;
+  const how = autofix ? " (ESLint autofix)" : "";
+  return `fix(sonar): ${unique.join(", ")} in ${file}${how} [task ${taskId}, ticket ${ticket}]`;
 }
 
 /**
  * Stages the one file and commits it as the bot. Repo hooks are skipped on purpose: the
  * Executor must not run code from the target repo on the worker.
- * @param {{ dir: string, file: string, rules: string[], taskId: string|number, ticket: string|number, identity: { name: string, email: string } }} args
+ * @param {{ dir: string, file: string, rules: string[], taskId: string|number, ticket: string|number, identity: { name: string, email: string }, autofix?: boolean }} args
  * @returns {Promise<string>} The new commit SHA.
  */
-export async function commitFile({ dir, file, rules, taskId, ticket, identity }) {
+export async function commitFile({ dir, file, rules, taskId, ticket, identity, autofix = false }) {
   await runGit(["add", "--", file], { cwd: dir });
   await runGit(
     [
       "-c", `user.name=${identity.name}`,
       "-c", `user.email=${identity.email}`,
       "-c", "commit.gpgsign=false",
-      "commit", "--no-verify", "-m", commitMessage({ rules, file, taskId, ticket })
+      "commit", "--no-verify", "-m", commitMessage({ rules, file, taskId, ticket, autofix })
     ],
     { cwd: dir }
   );
