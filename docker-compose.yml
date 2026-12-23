@@ -148,6 +148,9 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
+      # local: no sign-in, the dashboard opens straight away (port bound to 127.0.0.1 below).
+      # accounts: sign-up and login, for a server others can reach.
+      AUTH_MODE: ${AUTH_MODE:-local}
       BACKEND_DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       SETTINGS_KEY: ${SETTINGS_KEY:-}
       DATABASE_PATH: /data/web/vigilante.db

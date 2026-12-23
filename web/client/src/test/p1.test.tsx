@@ -2,7 +2,6 @@ import React from 'react';
 import { describe, expect, it, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
 import { OwlPasswordMeter } from '../components/brand/OwlPasswordMeter';
 import { Intro, introPlayed, shouldPlayIntro } from '../components/layout/Intro';
 

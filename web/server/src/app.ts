@@ -10,6 +10,7 @@ import type { VigilanteDb } from './db/index.js';
 import { config } from './config.js';
 import { BackendEngine } from './bridge/engine.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerLocalOwner } from './security/localOwner.js';
 import { registerRepositoryRoutes } from './routes/repositories.js';
 import { registerPreScanRoutes } from './routes/prescan.js';
 import { registerShiftRoutes } from './routes/shifts.js';
@@ -38,6 +39,7 @@ export async function buildApp(db: VigilanteDb) {
 
   app.get('/api/health', async () => ({ ok: true }));
 
+  registerLocalOwner(app, db);
   registerAuthRoutes(app, db);
   registerRepositoryRoutes(app, db);
   registerPreScanRoutes(app, db);

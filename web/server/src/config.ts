@@ -12,6 +12,8 @@ export const config = {
   isProd: process.env.NODE_ENV === 'production',
   port: Number(process.env.PORT || 3001),
   appBaseUrl: (process.env.APP_BASE_URL || 'http://localhost:5173').replace(/\/$/, ''),
+  /** local: no sign-in, one owner (a self-hosted install; default in production). accounts: sign-up and login. */
+  localMode: (process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? 'local' : 'accounts')) === 'local',
   /** Secure cookies need HTTPS: on when the app is served over https://, off on http://localhost. */
   secureCookies: (process.env.APP_BASE_URL || '').startsWith('https://'),
   apiBaseUrl: (process.env.API_BASE_URL || 'http://localhost:3001').replace(/\/$/, ''),

@@ -415,7 +415,7 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
 
               <form onSubmit={handleSaveGithubToken} className="mt-5 border-t border-line pt-4">
                 <label htmlFor="gh-pat" className="block text-xs text-mute">
-                  Or paste a fine-grained GitHub token
+                  {githubOAuth ? 'Or paste a fine-grained GitHub token' : 'Paste a fine-grained GitHub token'}
                 </label>
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                   <input

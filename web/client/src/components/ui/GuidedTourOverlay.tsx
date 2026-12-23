@@ -4,7 +4,7 @@ import { apiRequest } from '../../lib/api';
 const TOUR_STEPS = [
   {
     title: 'Connect a repository',
-    body: 'If you signed in with GitHub, one of your repositories is already picked. You can change it any time under Repositories.',
+    body: 'In Setup, give your GitHub and SonarQube Cloud tokens, the fork to work on, and the model key. You can change them any time under Repositories.',
   },
   {
     title: 'Run a pre-scan',

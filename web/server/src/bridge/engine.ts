@@ -102,6 +102,8 @@ export function shiftStatus(job: NonNullable<JobSnapshot['job']>, tasks: JobSnap
 export class BackendEngine {
   private timer: NodeJS.Timeout | null = null;
   private mirroring = false;
+  /** Per shift, what the workers looked like at the last push (online, Tirion ready, task). */
+  private workerSeen = new Map<string, string>();
 
   constructor(private readonly db: VigilanteDb) {}
 
@@ -292,7 +294,15 @@ export class BackendEngine {
     const repo = (await this.db.select().from(repositories).where(eq(repositories.id, shift.repositoryId)).limit(1))[0];
 
     await this.mirrorWorkers(snap.workers, snap);
-    for (const w of snap.workers) shiftEventBus.emit(shift.id, 'worker_update', { id: w.id });
+    // Live pages hear about workers only when one goes online or offline or changes task, not on
+    // every heartbeat (each push makes every open dashboard reload).
+    const workerState = JSON.stringify(
+      snap.workers.map((w) => [w.id, Number(w.age_sec) < 60, w.tirion_ok, snap.tasks.find((t) => t.owner === w.id)?.id ?? null]),
+    );
+    if (this.workerSeen.get(shift.id) !== workerState) {
+      this.workerSeen.set(shift.id, workerState);
+      shiftEventBus.emit(shift.id, 'worker_update', { count: snap.workers.length });
+    }
 
     // Tasks
     const existing = new Map(
