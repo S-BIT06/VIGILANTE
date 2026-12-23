@@ -1,7 +1,3 @@
-/**
- * Checks that a model key works (one tool call) before it is handed to Tirion on the workers. The
- * web app never asks a model to change code: Tirion does, inside the backend's Omega agents.
- */
 export type LlmProvider = 'openai' | 'anthropic' | 'gemini' | 'custom';
 
 export interface LlmConfig {
@@ -15,6 +11,13 @@ export interface LlmToolCallResult {
   ok: boolean;
   toolCalled: boolean;
   message: string;
+  tokensUsed: number;
+  costUsd: number;
+}
+
+export interface TirionEditProposal {
+  updatedContent: string;
+  explanation: string;
   tokensUsed: number;
   costUsd: number;
 }
@@ -234,3 +237,186 @@ export async function testToolCallingConnection(cfg: LlmConfig): Promise<LlmTool
   }
 }
 
+export async function requestSingleFileFix(params: {
+  cfg: LlmConfig;
+  filePath: string;
+  fileContent: string;
+  sonarRule: string;
+  sonarMessage: string;
+  lineNumber: number;
+  runtimeConstraints: string;
+  previousFailure?: string;
+}): Promise<TirionEditProposal> {
+  const prompt = [
+    `Fix the SonarQube issue in "${params.filePath}" at line ${params.lineNumber}.`,
+    `Rule: ${params.sonarRule}`,
+    `Message: ${params.sonarMessage}`,
+    `Supported runtime/browser constraints: ${params.runtimeConstraints || 'Preserve existing compatibility.'}`,
+    params.previousFailure
+      ? `Previous attempt failed verification with: ${params.previousFailure}. Fix carefully without changing unrelated code.`
+      : 'Make the minimal, safest surgical change to this single file only.',
+    '',
+    'Current file content:',
+    '```',
+    params.fileContent,
+    '```',
+  ].join('\n');
+
+  if (params.cfg.provider === 'anthropic') {
+    const endpoint = params.cfg.customEndpoint?.trim() || 'https://api.anthropic.com/v1/messages';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'x-api-key': params.cfg.apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: params.cfg.modelName,
+        max_tokens: 4096,
+        tools: [
+          {
+            name: 'apply_single_file_fix',
+            description: 'Return the complete updated content for the single target file.',
+            input_schema: {
+              type: 'object',
+              properties: {
+                updatedContent: { type: 'string' },
+                explanation: { type: 'string' },
+              },
+              required: ['updatedContent', 'explanation'],
+            },
+          },
+        ],
+        tool_choice: { type: 'tool', name: 'apply_single_file_fix' },
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+    if (!res.ok) throw new Error(`Anthropic fix request failed (${res.status}).`);
+    const data = (await res.json()) as {
+      content?: Array<{ type: string; input?: { updatedContent?: string; explanation?: string } }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    const call = data.content?.find((c) => c.type === 'tool_use');
+    if (!call?.input?.updatedContent) {
+      throw new Error('Model did not return updated file content.');
+    }
+    const tokens = (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0);
+    return {
+      updatedContent: call.input.updatedContent,
+      explanation: call.input.explanation || 'Applied surgical fix.',
+      tokensUsed: tokens,
+      costUsd: estimateCostUsd(params.cfg.modelName, tokens),
+    };
+  }
+
+  if (params.cfg.provider === 'gemini') {
+    const base = params.cfg.customEndpoint?.trim() || 'https://generativelanguage.googleapis.com/v1beta';
+    const url = `${base.replace(/\/$/, '')}/models/${encodeURIComponent(params.cfg.modelName)}:generateContent`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-goog-api-key': params.cfg.apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        tools: [
+          {
+            functionDeclarations: [
+              {
+                name: 'apply_single_file_fix',
+                description: 'Return the complete updated content for the single target file.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {
+                    updatedContent: { type: 'STRING' },
+                    explanation: { type: 'STRING' },
+                  },
+                  required: ['updatedContent', 'explanation'],
+                },
+              },
+            ],
+          },
+        ],
+        toolConfig: {
+          functionCallingConfig: {
+            mode: 'ANY',
+            allowedFunctionNames: ['apply_single_file_fix'],
+          },
+        },
+      }),
+    });
+    if (!res.ok) throw new Error(`Gemini fix request failed (${res.status}).`);
+    const data = (await res.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{
+            functionCall?: { args?: { updatedContent?: string; explanation?: string } };
+          }>;
+        };
+      }>;
+      usageMetadata?: { totalTokenCount?: number };
+    };
+    const fnArgs = data.candidates?.[0]?.content?.parts?.find((p) => p.functionCall)?.functionCall?.args;
+    if (!fnArgs?.updatedContent) throw new Error('Gemini did not return updated file content.');
+    const tokens = data.usageMetadata?.totalTokenCount ?? 0;
+    return {
+      updatedContent: fnArgs.updatedContent,
+      explanation: fnArgs.explanation || 'Applied surgical fix.',
+      tokensUsed: tokens,
+      costUsd: estimateCostUsd(params.cfg.modelName, tokens),
+    };
+  }
+
+  const base = normalizeOpenAiBaseUrl(params.cfg.customEndpoint);
+  const res = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${params.cfg.apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: params.cfg.modelName,
+      messages: [{ role: 'user', content: prompt }],
+      tools: [
+        {
+          type: 'function',
+          function: {
+            name: 'apply_single_file_fix',
+            description: 'Return the complete updated content for the single target file.',
+            parameters: {
+              type: 'object',
+              properties: {
+                updatedContent: { type: 'string' },
+                explanation: { type: 'string' },
+              },
+              required: ['updatedContent', 'explanation'],
+            },
+          },
+        },
+      ],
+      tool_choice: { type: 'function', function: { name: 'apply_single_file_fix' } },
+    }),
+  });
+  if (!res.ok) throw new Error(`Model fix request failed (${res.status}).`);
+  const data = (await res.json()) as {
+    choices?: Array<{
+      message?: {
+        tool_calls?: Array<{ function?: { arguments?: string } }>;
+      };
+    }>;
+    usage?: { total_tokens?: number };
+  };
+  const rawArgs = data.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
+  if (!rawArgs) throw new Error('Model did not return a tool-call fix payload.');
+  const parsed = JSON.parse(rawArgs) as { updatedContent?: string; explanation?: string };
+  if (!parsed.updatedContent) throw new Error('Model returned empty updatedContent.');
+  const tokens = data.usage?.total_tokens ?? 0;
+  return {
+    updatedContent: parsed.updatedContent,
+    explanation: parsed.explanation || 'Applied surgical fix.',
+    tokensUsed: tokens,
+    costUsd: estimateCostUsd(params.cfg.modelName, tokens),
+  };
+}

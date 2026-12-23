@@ -88,25 +88,12 @@ export const NightFeedProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return undefined;
     }
     void reload();
-    // The night runs on the server whether this page is open or not. Coming back (focus, a visible
-    // tab, the network returning after sleep) catches up at once, and a slow poll covers the rest.
     const onFocus = () => void reload();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void reload();
-    };
     window.addEventListener('focus', onFocus);
-    window.addEventListener('online', onFocus);
-    document.addEventListener('visibilitychange', onVisible);
     const tick = window.setInterval(() => setNow(Date.now()), 15_000);
-    const poll = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void reload();
-    }, 30_000);
     return () => {
       window.removeEventListener('focus', onFocus);
-      window.removeEventListener('online', onFocus);
-      document.removeEventListener('visibilitychange', onVisible);
       window.clearInterval(tick);
-      window.clearInterval(poll);
     };
   }, [userId, globalStatus, reload]);
 
@@ -119,9 +106,9 @@ export const NightFeedProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return undefined;
     }
     let timer: number | undefined;
-    let retry: number | undefined;
-    let es: EventSource | null = null;
-    let closed = false;
+    const es = new EventSource(`/api/shifts/${activeId}/stream`, { withCredentials: true });
+    es.onopen = () => setLive('live');
+    es.onerror = () => setLive('reconnecting');
     // A single fix emits several events at once; fold them into one refresh.
     const queue = () => {
       if (timer !== undefined) return;
@@ -130,36 +117,14 @@ export const NightFeedProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         void reload();
       }, 400);
     };
-    const connect = () => {
-      if (closed) return;
-      es = new EventSource(`/api/shifts/${activeId}/stream`, { withCredentials: true });
-      // Every (re)connection reloads: whatever happened while away is shown at once.
-      es.onopen = () => {
-        setLive('live');
-        queue();
-      };
-      es.onerror = () => {
-        setLive('reconnecting');
-        // The browser retries by itself unless the server answered with an error (a restart,
-        // a proxy): then it gives up for good, so start again a little later.
-        if (es?.readyState === EventSource.CLOSED) {
-          es.close();
-          window.clearTimeout(retry);
-          retry = window.setTimeout(connect, 5_000);
-        }
-      };
-      for (const type of ['task_update', 'worker_update', 'timeline_event']) es.addEventListener(type, queue);
-      es.addEventListener('shift_update', () => {
-        queue();
-        void refreshSession();
-      });
-    };
-    connect();
+    for (const type of ['task_update', 'worker_update', 'timeline_event']) es.addEventListener(type, queue);
+    es.addEventListener('shift_update', () => {
+      queue();
+      void refreshSession();
+    });
     return () => {
-      closed = true;
       window.clearTimeout(timer);
-      window.clearTimeout(retry);
-      es?.close();
+      es.close();
     };
   }, [activeId, reload, refreshSession]);
 
