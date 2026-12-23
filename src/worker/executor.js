@@ -69,7 +69,7 @@ import { DEFAULT_BASE_REF, installTirionSettings, prepareWorktree, removeWorktre
 /**
  * @typedef {{ result: "pushed", commit: string, branch: string, dir: string }
  *   | { result: "skipped", reason: string }
- *   | { result: "retryable", reason: "quota"|"network"|"timeout" }
+ *   | { result: "retryable", reason: "quota"|"network"|"timeout"|"auth", error?: string }
  *   | { result: "failed", reason: string, error: string }} ExecuteResult
  * `failed` with reason "fenced" means the ticket is stale: drop the task, write nothing more.
  * A `pushed` result keeps its worktree for the Verifier, which removes it.
@@ -81,6 +81,8 @@ export const DEFAULT_SETTINGS_PATH = fileURLToPath(new URL("../../config/tirion-
 const SECRET_ENV_NAMES = ["GITHUB_TOKEN", "GH_TOKEN", "SONAR_TOKEN", "DATABASE_URL"];
 export const NETWORK_ERROR = /could not resolve host|unable to access|connection (?:timed out|reset|refused)|early eof|hung up unexpectedly|network is unreachable|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|operation timed out/i;
 const ERROR_MAX_CHARS = 2000;
+/** GitHub refused the token (git prints "unable to access" for these too, so test them first). */
+export const AUTH_ERROR = /returned error: 40[13]|authentication failed|permission to \S+ denied|invalid username or token|could not read username/i;
 
 /**
  * @param {NodeJS.ProcessEnv} env
@@ -113,6 +115,9 @@ function messageOf(error) {
  */
 function failureFromError(error, reason) {
   const message = messageOf(error);
+  // A refused token pauses the task, like the network does, but says so: it resumes on its own once
+  // the token is fixed (for example given Contents: Read and write), and nothing is parked for a human.
+  if (AUTH_ERROR.test(message)) return { result: "retryable", reason: "auth", error: message.slice(0, ERROR_MAX_CHARS) };
   if (NETWORK_ERROR.test(message)) return { result: "retryable", reason: "network" };
   return { result: "failed", reason, error: message };
 }

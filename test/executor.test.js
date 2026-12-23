@@ -275,6 +275,22 @@ describe("worker/executor execute: fencing, push and errors", () => {
     assert.ok(names(calls).includes("removeWorktree"));
   });
 
+  it("pauses with reason auth, not network, when GitHub refuses the token", async () => {
+    const token = "github_pat_" + "d".repeat(40);
+    const { deps, calls } = fakeDeps({
+      push: async () => {
+        throw new Error(`git push failed: remote: Permission to bot/async.git denied to bot. fatal: unable to access https://github.com/bot/async/: The requested URL returned error: 403 ${token}`);
+      }
+    });
+    const result = /** @type {any} */ (await run(deps));
+    assert.equal(result.result, "retryable");
+    assert.equal(result.reason, "auth");
+    assert.match(result.error, /returned error: 403/);
+    assert.ok(!result.error.includes(token), "the token is masked");
+    const updates = calls.filter(([name]) => name === "fencedUpdate").map(([, fields]) => fields);
+    assert.deepEqual(updates.at(-1), { step: "fixing", commit: null, branch: null });
+  });
+
   it("reports any other push failure as failed with the masked message", async () => {
     const token = "ghp_" + "c".repeat(36);
     const { deps } = fakeDeps({
