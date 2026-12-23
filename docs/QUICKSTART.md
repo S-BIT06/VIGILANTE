@@ -110,7 +110,9 @@ docker compose --profile night down -v     # stop and delete all data, including
 
 ## Running it on a server instead
 
-The same command works on a Linux server. Put HTTPS in front of port 3001 and set
+For two servers with failover, on AWS or anywhere else, follow [TWO-MACHINES.md](TWO-MACHINES.md).
+
+The same command works on one Linux server. Put HTTPS in front of port 3001 and set
 `WEB_BASE_URL=https://your-host` (secure cookies switch on with https) and `AUTH_MODE=accounts`,
 so people sign in. To configure a server by
 hand instead of from the dashboard, set `SETTINGS_FROM_DB=0` and fill `.env` from `.env.example`.

@@ -82,7 +82,7 @@ More detail: [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
 
 For protection against a **whole machine dying**, put the database, control and worker-b on one machine and worker-a on a second machine that connects to the first one's PostgreSQL. If the second machine dies, worker-b takes over within about a minute and the night keeps going.
 
-Tonight's run used this layout on AWS (two EC2 instances in one region). The dashboard was reached through an SSH tunnel, so nothing was exposed to the internet. Any two Linux machines work the same way. For a shared server, put HTTPS in front of port 3001 and set `AUTH_MODE=accounts`, so people have to sign in.
+Tonight's run used this layout on AWS (two EC2 instances in one region). The dashboard was reached through an SSH tunnel, so nothing was exposed to the internet. Any two Linux machines work the same way: [`docs/TWO-MACHINES.md`](docs/TWO-MACHINES.md) has the steps, with an AWS example. For a shared server, put HTTPS in front of port 3001 and set `AUTH_MODE=accounts`, so people have to sign in.
 
 ---
 
