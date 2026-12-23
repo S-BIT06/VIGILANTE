@@ -188,7 +188,16 @@ async function checkActions(github, repo) {
       ? item("PASS", "GitHub Actions is enabled on the fork")
       : item("FAIL", "GitHub Actions is enabled on the fork", "Actions is off: forks start with it disabled (Actions tab, enable workflows)");
   } catch (error) {
-    return item("FAIL", "GitHub Actions is enabled on the fork", messageOf(error));
+    // Reading the Actions settings needs the Administration permission, which the night does not
+    // otherwise need. A token without it can still show that workflows run.
+    if (!/\b403\b|not accessible/i.test(messageOf(error))) return item("FAIL", "GitHub Actions is enabled on the fork", messageOf(error));
+    try {
+      const runs = await github.getRepoJson(repo, "/actions/runs?per_page=1");
+      if (Number(runs.total_count) > 0) return item("PASS", "GitHub Actions is enabled on the fork", "workflows have run (the token cannot read the Actions settings, which is fine)");
+    } catch {
+      // Without the Actions permission either: say so, and do not block the night on it.
+    }
+    return item("WARN", "GitHub Actions is enabled on the fork", "the token cannot read the Actions settings (that needs Administration: read); make sure Actions is enabled on the fork");
   }
 }
 
