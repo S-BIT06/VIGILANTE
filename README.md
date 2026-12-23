@@ -181,6 +181,7 @@ The live feed reconnects by itself after a dropped connection, a sleeping laptop
 | 18:41–18:44 | First pull-the-plug test: stopped the worker machine, then started it again |
 | 19:03 | Pushed the seeded issues to the fork (below) |
 | 20:58 | Pushed a change to four more files of the fork, for the recorded pull-the-plug test |
+| 21:31–21:35 | Recorded pull-the-plug test: stopped the worker machine, then started it again |
 
 **Timeline**
 
@@ -194,9 +195,13 @@ The live feed reconnects by itself after a dropped connection, a sleeping laptop
 | 18:42:31 | worker-b recorded `failover` (worker-a silent 67 s), took task 22 over and carried on from its saved step, then pushed and verified it |
 | 18:43:53 | worker-a's machine started again. worker-a rejoined by itself and opened PR #23. worker-b went back to standby |
 | ~19:00 | All 27 planned tasks done: 27 verified PRs. Cost about $0.43 |
-| 19:30 | Hourly plan picks up newly seeded issues (see below) |
+| 19:30 | The hourly plan picked up 6 files with seeded issues (see below) |
+| 21:30 | The hourly plan picked up 4 more files, with original `var` lines from 2015 to 2019 |
+| 21:31:36 | **Second pull-the-plug test, recorded:** the worker-a machine was force-stopped while it was checking the fix of task 34. worker-b took over after 67 s, checked the **same commit** without another Tirion run, and opened [one pull request](https://github.com/karthikm-ux/async/pull/34). worker-a was back at work 18 s after its machine was started again. [Video and log](docs/evidence/pull-the-plug-2026-12-23.md) |
 
 **Seeded issues, disclosed.** The first plan ran out of safe work after about two hours. To give the rest of the window real work, we turned 32 `const`/`let` declarations in the fork's `lib/` back into `var` (commit `ec3c0e2`, *"seed var declarations for the Vigilante demo night"*). Lint stayed clean and all 703 tests passed. SonarQube flagged 11 of them. The hourly planner took the 9 in files it had not handled yet; the other 2, in `retryable.js` and `applyEach.js`, stay open. So of the 46 issues fixed in the first 33 pull requests, 37 were there before and 9 were seeded. The event log itself was never edited.
+
+**The four files at 21:30** (`seq.js`, `timeout.js`, `whilst.js`, `doWhilst.js`) hold original code, not seeded issues. SonarQube did not report their `var` lines until we modernised the other lines around them by hand (commit `eeea3ad`). With them, the run so far is 37 pull requests fixing 50 issues, for $0.61.
 
 Every timestamp, commit SHA and PR number above can be checked on GitHub and SonarQube Cloud.
 

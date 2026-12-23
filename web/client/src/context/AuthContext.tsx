@@ -12,6 +12,8 @@ interface AuthContextValue {
   logoutAll: () => Promise<void>;
 }
 
+const RETRY_MS = 5_000;
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -19,6 +21,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [globalStatus, setGlobalStatus] = useState<GlobalStatus>('idle');
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failures, setFailures] = useState(0);
 
   const refreshSession = useCallback(async () => {
     try {
@@ -30,6 +33,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(me.user);
       setCsrfToken(me.csrfToken);
       setGlobalStatus(me.globalStatus || 'idle');
+      setFailures(0);
 
       if (me.user) {
         try {
@@ -42,10 +46,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUnreadNotifications(0);
       }
     } catch {
-      setUser(null);
-      setCsrfToken(null);
-      setGlobalStatus('idle');
-      setUnreadNotifications(0);
+      // The server could not be reached. That says nothing about the session (without one the server
+      // answers user: null), so what is on screen stays, and the effect below tries again.
+      setFailures((count) => count + 1);
     } finally {
       setLoading(false);
     }
@@ -54,6 +57,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     void refreshSession();
   }, [refreshSession]);
+
+  useEffect(() => {
+    if (failures === 0) return undefined;
+    const retry = window.setTimeout(() => void refreshSession(), RETRY_MS);
+    return () => window.clearTimeout(retry);
+  }, [failures, refreshSession]);
 
   const logout = useCallback(async () => {
     await apiRequest('/api/auth/logout', { method: 'POST', body: '{}' });

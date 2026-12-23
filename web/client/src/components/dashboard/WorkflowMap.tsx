@@ -88,8 +88,9 @@ export const WorkflowMap: React.FC = () => {
   const shift = data?.shifts[0] ?? null;
   const running = Boolean(shift && isActive(shift));
   const counts = shift?.taskCounts;
+  // The server sends the newest event first.
   const events = data?.latestDetail?.events ?? [];
-  const latestStep = running ? events[events.length - 1] : undefined;
+  const latestStep = running ? events[0] : undefined;
 
   const nodes = useMemo<FlowNode[]>(() => {
     const workers = [...(data?.workers ?? [])].sort((a, b) => a.slotName.localeCompare(b.slotName));
@@ -102,7 +103,7 @@ export const WorkflowMap: React.FC = () => {
       const up = w ? now - new Date(w.lastHeartbeatAt).getTime() < ONLINE_MS : false;
       const busy = up && running && Boolean(w?.currentTaskId);
       // A standby worker records "standby" when it holds back and "failover" when it takes over.
-      const role = w ? [...events].reverse().find((e) => e.title.startsWith(`Standby (${w.slotName})`) || e.title.startsWith(`Failover (${w.slotName})`)) : undefined;
+      const role = w ? events.find((e) => e.title.startsWith(`Standby (${w.slotName})`) || e.title.startsWith(`Failover (${w.slotName})`)) : undefined;
       const standby = up && !busy && running && Boolean(role?.title.startsWith("Standby"));
       return {
         id: `worker${i}`,
