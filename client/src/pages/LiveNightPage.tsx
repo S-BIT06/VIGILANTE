@@ -42,6 +42,44 @@ interface ShiftDetail {
   config: { budgetLimitUsd: number };
 }
 
+interface MainEngineState {
+  postgresConnected: boolean;
+  mode: string;
+  activeMainJob: {
+    id: string;
+    repo: string;
+    status: string;
+    windowStart: string;
+    windowEnd: string;
+    budgetUsd: number;
+    stopReason: string | null;
+    createdAt: string;
+  } | null;
+  workers: Array<{
+    id: string;
+    host: string | null;
+    lastSeen: string;
+    tirionOk: boolean;
+    vortexOk: boolean;
+  }>;
+  recentTasks: Array<{
+    id: string;
+    file: string;
+    status: string;
+    step: string | null;
+    attempts: number;
+    prUrl: string | null;
+    costUsd: number | null;
+  }>;
+  recentEvents: Array<{
+    id: string;
+    kind: string;
+    worker: string | null;
+    at: string;
+  }>;
+  note: string;
+}
+
 const COLUMNS: Array<{ key: ShiftTaskItem['status']; label: string }> = [
   { key: 'queued', label: 'Queued' },
   { key: 'fixing', label: 'Fixing' },
@@ -60,6 +98,7 @@ export const LiveNightPage: React.FC = () => {
   const [tasks, setTasks] = useState<ShiftTaskItem[]>([]);
   const [events, setEvents] = useState<ShiftEventItem[]>([]);
   const [workers, setWorkers] = useState<WorkerItem[]>([]);
+  const [mainEngine, setMainEngine] = useState<MainEngineState | null>(null);
   const [eventFilter, setEventFilter] = useState<string>('all');
   const [streamState, setStreamState] = useState<'connected' | 'reconnecting' | 'idle'>('idle');
   const [loading, setLoading] = useState(true);
@@ -69,12 +108,16 @@ export const LiveNightPage: React.FC = () => {
     async (targetId?: string) => {
       setError(null);
       try {
+        const enginePromise = apiRequest<{ engine: MainEngineState }>('/api/engine/status').catch(() => null);
         let id = targetId || routeShiftId || shiftId;
         if (!id) {
           const list = await apiRequest<{ shifts: Array<{ id: string }> }>('/api/shifts');
           id = list.shifts[0]?.id ?? null;
           setShiftId(id);
         }
+        const engineRes = await enginePromise;
+        setMainEngine(engineRes?.engine ?? null);
+
         if (!id) {
           setShift(null);
           setLoading(false);
@@ -196,7 +239,7 @@ export const LiveNightPage: React.FC = () => {
         loading={loading}
         error={error}
         onRetry={() => fetchShift(shift?.id)}
-        empty={!shift}
+        empty={!shift && !(mainEngine?.postgresConnected && mainEngine?.activeMainJob)}
         emptyTitle="No night shifts recorded yet"
         emptyDescription="Launch your first night shift to watch Omega & Tirion process SonarQube tasks in real time."
         emptyAction={
@@ -208,6 +251,83 @@ export const LiveNightPage: React.FC = () => {
           </Link>
         }
       >
+        {mainEngine?.postgresConnected && mainEngine.activeMainJob && (
+          <div className="mb-8 space-y-6">
+            <section className="hud-panel chamfer-box border-[#D4A24C] p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <span className="font-mono-tabular text-[11px] uppercase tracking-[0.18em] text-[#34D399]">
+                    Main Engine · Azure PostgreSQL Live · Job #{mainEngine.activeMainJob.id}
+                  </span>
+                  <h2 className="font-display mt-1.5 text-xl tracking-[0.12em] text-[#F5F2EB]">
+                    {mainEngine.activeMainJob.repo} ({mainEngine.activeMainJob.status})
+                  </h2>
+                  <p className="mt-1 font-mono-tabular text-xs text-[#9A968E]">
+                    Window: {new Date(mainEngine.activeMainJob.windowStart).toLocaleString()} →{' '}
+                    {new Date(mainEngine.activeMainJob.windowEnd).toLocaleString()} · Budget $
+                    {mainEngine.activeMainJob.budgetUsd.toFixed(2)}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void fetchShift(shift?.id)}
+                    className="chamfer-sm obsidian-btn px-3 py-2 text-xs uppercase tracking-[0.14em]"
+                  >
+                    Refresh
+                  </button>
+                  <a
+                    href={`/api/engine/proof?jobId=${encodeURIComponent(mainEngine.activeMainJob.id)}&format=markdown`}
+                    className="chamfer-sm gold-btn px-4 py-2 text-xs uppercase tracking-[0.14em]"
+                  >
+                    Download 6h Proof
+                  </a>
+                </div>
+              </div>
+
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                {mainEngine.workers.map((w) => (
+                  <div key={w.id} className="hud-card flex items-center justify-between p-4">
+                    <div>
+                      <div className="font-mono-tabular text-xs font-semibold text-[#FFD07B]">
+                        {w.id} {w.host ? `(${w.host})` : ''}
+                      </div>
+                      <div className="font-mono-tabular mt-1 text-[11px] text-[#9A968E]">
+                        Tirion: {w.tirionOk ? 'OK' : 'Offline'} · Last seen:{' '}
+                        {new Date(w.lastSeen).toLocaleTimeString()}
+                      </div>
+                    </div>
+                    <span className="border border-[#34D399]/50 px-2.5 py-1 font-mono-tabular text-[10px] uppercase text-[#34D399]">
+                      VPS Active
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-5">
+                <h3 className="font-heading text-xs font-semibold uppercase tracking-[0.14em] text-[#F5F2EB]">
+                  Recent PostgreSQL Engine Events
+                </h3>
+                <div className="mt-2.5 space-y-2">
+                  {mainEngine.recentEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex items-center justify-between border border-[#22201C] bg-[#09090B] px-3.5 py-2 text-xs"
+                    >
+                      <span className="font-mono-tabular text-[#FFD07B]">
+                        [{ev.kind}] {ev.worker ? `· ${ev.worker}` : ''}
+                      </span>
+                      <span className="font-mono-tabular text-[11px] text-[#8F703B]">
+                        {new Date(ev.at).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
         {shift && (
           <div className="space-y-8">
             {/* Worker Cards */}

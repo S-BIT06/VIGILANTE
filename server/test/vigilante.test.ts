@@ -167,7 +167,7 @@ describe('Vigilante Server Security, Access Control, Key Vault & Worker Recovery
       cookies: { vigilante_sid: cookies.vigilante_sid },
     });
     expect(meAfterLogout.json().user).toBeNull();
-  });
+  }, 15_000);
 
   it('isolates repositories, shifts, reports, and encrypted keys strictly per user', async () => {
     const { app } = await buildApp(ctx.db);

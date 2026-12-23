@@ -57,8 +57,9 @@ interface MainEngineSummary {
     status: string;
     budgetUsd: number;
   } | null;
-  workers: Array<{ id: string; tirionOk: boolean }>;
+  workers: Array<{ id: string; tirionOk: boolean; host?: string | null }>;
   recentTasks: Array<{ id: string; file: string; status: string }>;
+  recentEvents?: Array<{ id: string; kind: string; worker: string | null; at: string }>;
   runLogs: string[];
   note: string;
 }
@@ -466,6 +467,30 @@ export const DashboardPage: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {mainEngine.postgresConnected && (mainEngine.recentEvents?.length ?? 0) > 0 && (
+              <div className="mt-4 border-t border-[#22201C] pt-4">
+                <div className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#8F703B]">
+                  Live Main Engine Events
+                </div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {mainEngine.recentEvents!.slice(0, 4).map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex items-center justify-between border border-[#22201C] bg-[#09090B] px-3 py-2 font-mono-tabular text-[11px]"
+                    >
+                      <span className="text-[#FFD07B]">
+                        {ev.kind}
+                        {ev.worker ? ` · ${ev.worker}` : ''}
+                      </span>
+                      <span className="text-[#9A968E]">
+                        {new Date(ev.at).toLocaleTimeString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         )}
       </StatePanel>
