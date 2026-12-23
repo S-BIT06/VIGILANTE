@@ -196,7 +196,7 @@ The live feed reconnects by itself after a dropped connection, a sleeping laptop
 | ~19:00 | All 27 planned tasks done: 27 verified PRs. Cost about $0.43 |
 | 19:30 | Hourly plan picks up newly seeded issues (see below) |
 
-**Seeded issues, disclosed.** The first plan ran out of safe work after about two hours. To give the rest of the window real work, we turned 32 `const`/`let` declarations in the fork's `lib/` back into `var` (commit `ec3c0e2`, *"seed var declarations for the Vigilante demo night"*). Lint stayed clean and all 703 tests passed. SonarQube flagged 11 of them, and the hourly planner picks up the ones in files not already handled. The event log itself was never edited.
+**Seeded issues, disclosed.** The first plan ran out of safe work after about two hours. To give the rest of the window real work, we turned 32 `const`/`let` declarations in the fork's `lib/` back into `var` (commit `ec3c0e2`, *"seed var declarations for the Vigilante demo night"*). Lint stayed clean and all 703 tests passed. SonarQube flagged 11 of them. The hourly planner took the 9 in files it had not handled yet; the other 2, in `retryable.js` and `applyEach.js`, stay open. So of the 46 issues fixed in the first 33 pull requests, 37 were there before and 9 were seeded. The event log itself was never edited.
 
 Every timestamp, commit SHA and PR number above can be checked on GitHub and SonarQube Cloud.
 
@@ -264,6 +264,8 @@ docker-compose.yml, Dockerfile
 - Execution is at-least-once: a step interrupted mid-way (for example a Tirion run) is redone. Fenced writes and PR lookup by label prevent duplicate outcomes.
 - "Verified fixed" means SonarQube no longer reports the issue on the fix branch. The count on `main` only drops once a human merges the PR.
 - Omega can't run commands on plain Windows, so the workers run in Linux containers. Docker Desktop handles that.
+- Vigilante only sees what SonarQube reports. In our fork SonarQube reported 47 of the 170 `var` lines in `lib/`: nearly every file with one or two, and almost none with three or more. A clean result does not mean every `var` is gone.
+- Only one rule is enabled (S3504). Other issues are left for a person, and a file gets one task per night, so an issue that appears in it later waits for the next night.
 - On one machine, a power cut pauses the night instead of failing over. Use two machines for that.
 
 ---
