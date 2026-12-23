@@ -37,7 +37,7 @@ Vigilante plans work from SonarQube Cloud, hands each fix to **Tirion** (Sonar's
 - **Opens a pull request** only after every check passes, labelled per task, for a human to review.
 - **Survives failure.** Leases, fencing tickets and Omega checkpoints in PostgreSQL let another worker take a task over from its last finished step, with nothing lost and nothing done twice.
 - **One worker at a time, with a standby.** worker-a does the work. worker-b watches and takes over only if worker-a goes silent for 60 seconds.
-- **Reports.** A live dashboard and workflow map while it runs, and a morning report at the end.
+- **Reports.** A live dashboard and workflow map while it runs, and a morning report at the end that shows each issue, its code change and the time it took.
 - **Spends carefully.** It works within a budget and a time window, and backs off on quota, rate-limit, network and auth errors without using up attempts.
 
 ---
@@ -167,9 +167,13 @@ The live feed reconnects by itself after a dropped connection, a sleeping laptop
 
 **Job #2 on `karthikm-ux/async`** (a fork of `caolan/async`, MIT). Window **Dec 23, 2026, 16:57 → 22:57 IST** (6 hours), budget $10, one active worker plus a standby, on two AWS EC2 instances.
 
-> Run in progress at the time of writing. Final numbers, the event log and the morning report will be added under `docs/evidence/` when the window closes.
+**Final result:** the job ended by itself at 22:57 with **37 of 37 tasks done, 50 issues fixed and verified, 37 pull requests and none merged**, for $0.61. Median time per file: 2 min 8 s.
 
-**This was not six unattended hours.** The job ran for its whole window, but people stepped in during it. Every intervention is listed below, so the unattended time can be worked out from it. The report's "longest unattended stretch" only looks for outages of the control machine, so it does not subtract these.
+- [Morning report](docs/evidence/night-2026-12-23/report.md): for each fix, what the issue was, the code change, how it was checked and how long it took. We added these details to the report after the window closed and wrote it again from the same database.
+- [Timeline](docs/evidence/night-2026-12-23/timeline.md) and [full event log](docs/evidence/night-2026-12-23/events.jsonl).
+- **What went wrong:** while the GitHub token lacked permissions, tasks 1 and 2 ran Tirion six times each instead of once. No task opened two pull requests.
+
+**This was not six unattended hours.** The job ran for its whole window, but people stepped in during it. Every intervention is listed below, so the unattended time can be worked out from it. The longest time with no intervention was 1 h 55 min (19:03 → 20:58), and the last one ran from 21:35 to the end. The report's "longest stretch without an outage" does not subtract interventions.
 
 **Interventions by people during the window (IST)**
 
@@ -198,10 +202,11 @@ The live feed reconnects by itself after a dropped connection, a sleeping laptop
 | 19:30 | The hourly plan picked up 6 files with seeded issues (see below) |
 | 21:30 | The hourly plan picked up 4 more files, with original `var` lines from 2015 to 2019 |
 | 21:31:36 | **Second pull-the-plug test, recorded:** the worker-a machine was force-stopped while it was checking the fix of task 34. worker-b took over after 67 s, checked the **same commit** without another Tirion run, and opened [one pull request](https://github.com/karthikm-ux/async/pull/34). worker-a was back at work 18 s after its machine was started again. [Video and log](docs/evidence/pull-the-plug-2026-12-23.md) |
+| 22:57 | The window ended. The job stopped by itself and wrote the morning report |
 
 **Seeded issues, disclosed.** The first plan ran out of safe work after about two hours. To give the rest of the window real work, we turned 32 `const`/`let` declarations in the fork's `lib/` back into `var` (commit `ec3c0e2`, *"seed var declarations for the Vigilante demo night"*). Lint stayed clean and all 703 tests passed. SonarQube flagged 11 of them. The hourly planner took the 9 in files it had not handled yet; the other 2, in `retryable.js` and `applyEach.js`, stay open. So of the 46 issues fixed in the first 33 pull requests, 37 were there before and 9 were seeded. The event log itself was never edited.
 
-**The four files at 21:30** (`seq.js`, `timeout.js`, `whilst.js`, `doWhilst.js`) hold original code, not seeded issues. SonarQube did not report their `var` lines until we modernised the other lines around them by hand (commit `eeea3ad`). With them, the run so far is 37 pull requests fixing 50 issues, for $0.61.
+**The four files at 21:30** (`seq.js`, `timeout.js`, `whilst.js`, `doWhilst.js`) hold original code, not seeded issues. SonarQube did not report their `var` lines until we modernised the other lines around them by hand (commit `eeea3ad`). With them, the night's total is 37 pull requests fixing 50 issues, for $0.61.
 
 Every timestamp, commit SHA and PR number above can be checked on GitHub and SonarQube Cloud.
 

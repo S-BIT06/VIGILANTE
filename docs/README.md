@@ -8,7 +8,7 @@
 | [build-log.md](build-log.md) | How the project was built, session by session (written by the team) |
 | [tirion-build-prompts.md](tirion-build-prompts.md) and [prompts/](prompts/) | The prompts given to Tirion, Sonar's coding CLI, which built the backend in the sessions of the build log |
 | [tirion-help/](tirion-help/) | Tirion's own help text, which the worker's Tirion integration is built against |
-| [evidence/](evidence/) | The recorded pull-the-plug test: video, write-up and event log. The morning report is added after the run |
+| [evidence/](evidence/) | The recorded pull-the-plug test: video, write-up and event log. [night-2026-12-23/](evidence/night-2026-12-23/) has the morning report, timeline and full event log of the night |
 
 Related folders outside `docs/`:
 
