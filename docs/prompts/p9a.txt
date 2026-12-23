@@ -1,0 +1,67 @@
+You are extending SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design), README.md
+- src/worker/executor.js, src/worker/prompt.js, src/worker/tirion.js, prompts/fix-issue.txt,
+  config/rules.json, src/control/rules.js, src/shared/config.js, src/control/reporter.js
+
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Tests use node:test and node:assert/strict, in test/. Every change gets tests; 85%+ line coverage
+  on new code (the SonarQube gate checks it). Update existing tests that the change makes wrong.
+- No new dependencies. No secrets in code, tests, fixtures or logs. Config only via src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests. Small functions, early returns, no cleverness.
+
+You are running headless: there is no human to answer questions. Do not ask; make the reasonable
+choice the design implies and note it in your final message. Do not run `npm install`, git commit or
+git push. This machine is Windows: some existing tests fail here only because of symlinks, POSIX
+signals and CRLF checkouts (worktree, tirion process-group, github fake-gh, prompt template). Do not
+"fix" those. Run the test files you touch with `node --test test/<file>.test.js`; the database tests
+need DATABASE_URL=postgres://sharik:sharik_dev@127.0.0.1:5432/sharik_layla (a local PostgreSQL is
+running). The full suite is checked on Linux after you finish.
+
+Task: cut the model tokens a night costs, without weakening any check. The Verifier (tests, quality
+gate, issue gone, no new issues) and the diff guard stay exactly as they are and still judge every fix.
+
+1. Free autofix before Tirion (zero tokens).
+   - config/rules.json gets "autofix": { "S3504": ["no-var", "prefer-const"] }: SonarQube rule -> the
+     ESLint core rules whose --fix makes that change. src/control/rules.js loads and validates it
+     (rule ids are strings, values non-empty string arrays) and exposes it.
+   - New src/worker/autofix.js: runAutofix({ dir, file, eslintRules, exec }) runs the TARGET repo's own
+     ESLint from the worktree, never the network and never npx:
+       node node_modules/eslint/bin/eslint.js --no-eslintrc --no-ignore
+         --parser-options ecmaVersion:latest --parser-options sourceType:module
+         --rule '<rule>: error' (once per rule) --fix <file>
+     ESLint exits 1 when problems it cannot fix remain: that is not an error. Missing ESLint, a crash
+     (exit 2) or a timeout return { ok: false, reason } and never throw.
+   - In the Executor, on attempt 1 only, when EVERY issue of the task has an autofix entry: run it after
+     the worktree is ready. If the file changed and checkDiff passes, commit and push exactly as a Tirion
+     fix would, record an event "autofix" { rules, eslintRules, linesChanged } and record no Tirion run.
+     Otherwise restore the file (`git checkout -- <file>` run by the Executor, not by Tirion), record
+     "autofix_fallback" { reason }, and continue to Tirion as today. A repair attempt (attempt 2) always
+     uses Tirion. The commit message says it was an ESLint autofix.
+
+2. A lean Tirion run.
+   - Check `tirion --help` for the exact flag names. Add, after the access arguments:
+     --no-subagents, --no-memory-auto-save, --max-model-requests <n>, --reasoning-effort <e>.
+   - New optional settings in config.js with bounds and tests: TIRION_MAX_REQUESTS (default 12, 1..100)
+     and TIRION_REASONING_EFFORT (default "low", one of low|medium|high). Add both to .env.example.
+   - A run stopped by the request limit is an ordinary failed fix (it uses the attempt), never quota.
+
+3. A lean prompt.
+   - prompts/fix-issue.txt: add a "Code" section with an excerpt of the file around each issue: 3 lines
+     before and after each issue line, overlapping ranges merged, each line prefixed with its number,
+     at most 120 lines in total (cut the ranges furthest from any issue first). The Executor reads the
+     excerpt from the worktree file after the worktree is ready and passes it to renderFixPrompt.
+   - Tell Tirion the excerpt is the current file content, to edit using it, and to read more of the file
+     only if the excerpt is not enough.
+   - Remove the instruction to run tests: the Verifier runs them, and a test run's output costs tokens.
+     A failed test reaches Tirion anyway through the repair section. Keep everything else in the template.
+     The {test_command} placeholder goes away; update renderFixPromptText and its tests.
+
+4. Token use in the morning report (src/control/reporter.js): a "Token use" section with Tirion runs,
+   input and output tokens, cost, tokens per verified fix, and how many tasks the autofix fixed with
+   zero tokens. Read it from the events and tasks rows that already exist plus the new "autofix" events.
+
+5. README.md: a short "Token use" subsection under "How a night runs" listing the four measures above.
+   docs/build-log.md is written by a person; do not edit it.
+
+When done: run the test files you changed or added and show the results, and list every file you changed.

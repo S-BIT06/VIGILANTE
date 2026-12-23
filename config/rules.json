@@ -1,5 +1,6 @@
 {
   "allow": ["S3504"],
   "deny": ["S3776", "S107", "S138", "S1192", "S1172"],
-  "needsHuman": { "S7773": ["isNaN", "isFinite"] }
+  "needsHuman": { "S7773": ["isNaN", "isFinite"] },
+  "autofix": { "S3504": ["no-var", "prefer-const"] }
 }

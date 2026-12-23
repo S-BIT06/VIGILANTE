@@ -483,6 +483,49 @@ export async function databaseNow(pool) {
 }
 
 /**
+ * @param {Queryable} pool
+ * @returns {Promise<Date|null>} The time of the control process's last pass, or null before the first one.
+ */
+export async function getControlBeat(pool) {
+  const { rows } = await pool.query("SELECT beat_at FROM control_beat WHERE id");
+  return rows[0]?.beat_at ?? null;
+}
+
+/**
+ * Writes the time of the control process's pass into the one-row table.
+ * @param {Queryable} pool
+ * @param {Date} at The database's time (databaseNow), unless a test says otherwise.
+ * @returns {Promise<void>}
+ */
+export async function setControlBeat(pool, at) {
+  await pool.query(
+    `INSERT INTO control_beat (id, beat_at) VALUES (true, $1)
+     ON CONFLICT (id) DO UPDATE SET beat_at = EXCLUDED.beat_at`,
+    [at]
+  );
+}
+
+/**
+ * Records an outage of one job once: the same start is never recorded twice, so a pass that failed
+ * half way, or a second control process, repeats nothing.
+ * @param {Queryable} pool
+ * @param {{ jobId: string|number, from: Date, to: Date, seconds: number }} outage
+ * @returns {Promise<boolean>} False when this outage was recorded before.
+ */
+export async function recordOutage(pool, { jobId, from, to, seconds }) {
+  const detail = { from: from.toISOString(), to: to.toISOString(), seconds };
+  const { rowCount } = await pool.query(
+    `INSERT INTO events (job_id, worker, kind, detail)
+     SELECT $1::bigint, 'control', 'outage', $2::jsonb
+     WHERE NOT EXISTS (
+       SELECT 1 FROM events WHERE job_id = $1::bigint AND kind = 'outage' AND detail->>'from' = $3::text
+     )`,
+    [jobId, JSON.stringify(detail), detail.from]
+  );
+  return rowCount === 1;
+}
+
+/**
  * Claims the Planner run of one job for one hour. The row is the key: whoever inserts it runs the
  * Planner, and every later caller in the same hour gets false.
  * @param {Queryable} pool

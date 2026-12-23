@@ -1,0 +1,74 @@
+You are extending SHARIK-LAYLA for the Night Shift hackathon. Read these first:
+- docs/ARCHITECTURE.md (the design, section 6 failure table), README.md
+- src/control/scheduler.js, src/control/reporter.js, src/control/jobCli.js, src/worker/main.js,
+  src/shared/db.js, db/migrations/, docker-compose.yml, deploy/systemd/, scripts/pull-the-plug.sh,
+  test/systemdUnits.test.js
+
+Project rules:
+- JavaScript ESM, Node.js 22.18+, `// @ts-check` and JSDoc types in every file. No TypeScript build.
+- Tests use node:test and node:assert/strict, in test/. Every change gets tests; 85%+ line coverage
+  on new code (the SonarQube gate checks it). Update existing tests that the change makes wrong.
+- No new npm dependencies. No secrets in code, tests, fixtures or logs. Config only via src/shared/config.js.
+- No `NOSONAR`, no disabled rules, no skipped tests. Small functions, early returns, no cleverness.
+
+You are running headless: there is no human to answer questions. Do not ask; make the reasonable
+choice the design implies and note it in your final message. Do not run `npm install`, docker,
+git commit or git push. This machine is Windows: some existing tests fail here only because of
+symlinks, POSIX signals and CRLF checkouts. Do not "fix" those. Run the test files you touch with
+`node --test test/<file>.test.js`; database tests need
+DATABASE_URL=postgres://sharik:sharik_dev@127.0.0.1:5432/sharik_layla (a local PostgreSQL is running).
+The full suite and the containers are checked on Linux after you finish.
+
+Task: the night must survive the whole machine going away (a laptop that shuts down, sleeps or
+loses power) and carry on by itself when it comes back, with the gap recorded honestly. Claims,
+tickets, leases and takeover already make a dead worker safe; this adds the deployment that comes
+back on its own and the record of the outage.
+
+1. Outage record (control process).
+   - Migration db/migrations/005_control_beat.sql: a one-row table holding the control process's last
+     beat (database clock). The scheduler updates it on every pass.
+   - On every pass, before updating the beat: if the previous beat is older than OUTAGE_SECONDS
+     (new optional setting, default 120, bounds 60..86400, in config.js and .env.example), record one
+     "outage" event for each running job with { from, to, seconds } (from = previous beat, to = now,
+     both database time). An outage that crossed the window end is still recorded; the existing window
+     check then stops the job as it does today.
+   - Workers need nothing new: their leases ran out during the outage, so tasks are claimed again and
+     taken over from the last pushed step. Check that a task whose owner vanished during an outage is
+     claimable again, with a database test.
+
+2. Report and status.
+   - reporter.js: an "Outages" section (each outage with start, end and minutes; total downtime) and
+     "Longest unattended stretch": the longest span of the job's run with no outage, which is what the
+     6-hour rule is judged on. timeline.md shows outages in time order with the other events.
+   - jobCli status: one line with the number of outages and total downtime.
+
+3. Docker deployment that restarts itself.
+   - Dockerfile (repo root): node:22-bookworm-slim, with git, ca-certificates, curl, bash, procps, the
+     GitHub CLI from its official apt repository, and the tirion CLI installed with
+     `curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh -s -- --no-app`
+     as the unprivileged `node` user, put on PATH. `npm ci --omit=dev`, then copy src, config, prompts,
+     db, scripts. Runs as `node`. .dockerignore keeps out node_modules, .env, runs, coverage, .git,
+     .worktrees, .tirion-build.
+   - scripts/docker-entrypoint.sh: for a worker, clone https://github.com/$GITHUB_REPO into
+     $TARGET_REPO_DIR when it is not a git checkout yet and run `npm ci --no-audit --no-fund` in it;
+     then exec the role's npm script (worker, control or migrate) so signals reach node directly.
+   - docker-compose.yml: keep the postgres service unchanged (`docker compose up -d postgres` must still
+     start only PostgreSQL). Add, under a compose profile "night": `migrate` (one shot, restart
+     on-failure), `control`, `worker-a`, `worker-b`. All long-running services: `restart: unless-stopped`,
+     `depends_on` postgres healthy and migrate completed, `env_file: .env`, DATABASE_URL pointing at the
+     postgres service, stop_grace_period 70s (the worker's 60 s grace), init: true. Each worker has its
+     own WORKER_ID and its own named volumes for the target checkout and for the tirion home
+     (TIRION_HOME), so credentials and checkouts survive a restart. ./runs is mounted for the logs.
+   - scripts/docker-pull-the-plug.sh: for the demo. Waits until a task owned by worker-a reaches step
+     'pushed', runs `docker kill` on the worker-a container (a real SIGKILL of every process in it),
+     waits for worker-b's takeover event, prints the task's events, then starts worker-a again.
+   - A test like test/systemdUnits.test.js that checks the compose file and Dockerfile text: restart
+     policies, profile, healthcheck dependency, separate volumes and WORKER_IDs, no secret values.
+
+4. README.md: a section "If the machine goes away" (what happens, what the morning report shows) and,
+   under Quick start, "Running the night in Docker": fill in .env, `docker compose --profile night up -d
+   --build`, keep the host from sleeping, Docker Desktop set to start at sign-in, how to watch
+   (`docker compose logs -f`, `npm run status`), how to stop. docs/build-log.md is written by a person;
+   do not edit it.
+
+When done: run the test files you changed or added and show the results, and list every file you changed.

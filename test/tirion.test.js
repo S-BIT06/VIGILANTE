@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { classifyRun, createStreamReader, looksLikeQuota, runTirion } from "../src/worker/tirion.js";
+import { classifyRun, createStreamReader, leanArgs, looksLikeQuota, runTirion } from "../src/worker/tirion.js";
 
 const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
 const SAMPLE = path.join(FIXTURES, "tirion-sample.jsonl");
@@ -231,6 +231,25 @@ describe("worker/tirion runTirion timeout and group kill", () => {
     } finally {
       if (isAlive(childPid)) process.kill(childPid, "SIGKILL");
     }
+  });
+});
+
+describe("worker/tirion lean run and request limit, against the fake program", () => {
+  it("passes the lean arguments to the program after the access arguments", async () => {
+    const argsFile = path.join(workDir, "lean-args.json");
+    await run({
+      accessArgs: ["--access", "workspace", ...leanArgs({ maxRequests: 5, reasoningEffort: "high" })],
+      env: fakeEnv({ FAKE_TIRION_JSONL: SAMPLE, FAKE_TIRION_ARGS_FILE: argsFile })
+    });
+    const recorded = JSON.parse(await readFile(argsFile, "utf8"));
+    assert.deepEqual(recorded.argv.slice(-8), ["--access", "workspace", "--no-subagents", "--no-memory-auto-save", "--max-model-requests", "5", "--reasoning-effort", "high"]);
+  });
+
+  it("returns the limit kind and its text from a run of the program", async () => {
+    const stderrFile = await tempFile("limit-stderr.txt", "error: model request limit reached (12)\n");
+    const result = await run({ env: fakeEnv({ FAKE_TIRION_STDERR: stderrFile, FAKE_TIRION_EXIT: "1" }) });
+    assert.equal(result.kind, "limit");
+    assert.match(result.errorText, /model request limit reached/);
   });
 });
 
