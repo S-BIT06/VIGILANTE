@@ -1,498 +1,249 @@
 # Vigilante
 
-**A crash-resilient, distributed autonomous developer-workflow platform powered by Future AGI's Omega and Sonar's Tirion.**
+**An overnight agent crew that fixes safe SonarQube issues in your repository while you sleep, survives crashes and dead machines, and leaves you verified pull requests and a morning report.**
 
-> **Execution can be interrupted. Progress must remain recoverable.**
+> Execution can be interrupted. Progress must remain recoverable.
 
-Vigilante is an open-source engineering project built for the **WeMakeDevs NightShift Hackathon 2026**. It is designed to run routine software engineering workflows overnight across independent worker nodes using Future AGI's Omega framework, recover safely from crashes without losing progress or blindly repeating side effects, verify changes with Tirion and SonarQube Cloud, and deliver auditable morning reports alongside pull-request-ready branches awaiting human approval.
+Built for the **WeMakeDevs × Sonar × Future AGI Night Shift Hackathon 2026** by team **codeforge**. Internal codename: SHARIK-LAYLA.
 
-> **Status:** Phase 0 (architecture and planning) is complete. Phase 1 provides a runnable Omega agent scaffold (`night-shift-greeter`), harness integration, a Windows-compatible workspace-only sandbox provider, `node:test` unit tests, and initial SonarQube configuration. The Coordinator API, PostgreSQL persistence, durable checkpoints, leases, fencing tokens, worker handoff, and automated recovery engine are **planned** and **not yet implemented**.
+Vigilante plans work from SonarQube Cloud, hands each fix to **Tirion** (Sonar's coding CLI) inside a **Future AGI Omega** workflow, checks every fix independently (tests, a SonarQube analysis of the exact pushed commit, the quality gate, "issue gone", "no new issues"), and only then opens a pull request. Nothing is ever merged for you.
 
 ---
 
 ## Contents
 
-- [Overview](#overview)
-- [Core Capabilities](#core-capabilities)
-- [System Architecture](#system-architecture)
-- [Crash Recovery & Worker Handoff](#crash-recovery--worker-handoff)
-- [Resilience Engine](#resilience-engine)
-- [Technology Stack](#technology-stack)
-- [Repository Structure](#repository-structure)
-- [Development Roadmap](#development-roadmap)
-- [Testing & Reliability](#testing--reliability)
-- [Getting Started](#getting-started)
-- [Project Status](#project-status)
-- [Security & Quality Principles](#security--quality-principles)
-- [Contributing & License](#contributing--license)
+- [What it does](#what-it-does)
+- [Quick start (one machine)](#quick-start-one-machine)
+- [Running on two machines](#running-on-two-machines)
+- [How a night works](#how-a-night-works)
+- [Architecture](#architecture)
+- [Crash recovery and failover](#crash-recovery-and-failover)
+- [The dashboard](#the-dashboard)
+- [Tonight's run (evidence)](#tonights-run-evidence)
+- [Safety and quality rules](#safety-and-quality-rules)
+- [Testing](#testing)
+- [Repository layout](#repository-layout)
+- [Known limits](#known-limits)
+- [License](#license)
 
 ---
 
-## Overview
+## What it does
 
-### What Vigilante Is
-
-Vigilante is a distributed overnight coding-agent platform structured around three clean layers:
-
-1. **Coordinator API (control plane)** — a modular monolith managing workflow orchestration, scheduling, worker health, leases, fencing, and recovery sweeps.
-2. **PostgreSQL (authoritative state store)** — the single source of truth for workflow progress, task ownership, checkpoints, external operation records, artifacts, and execution events.
-3. **Independent worker processes** — decoupled Node.js nodes executing multi-step engineering workflows via **Future AGI's Omega** runtime and reporting progress back through API-mediated calls.
-
-### The Problem
-
-Long-running autonomous engineering workflows (triage, targeted fixes, test repair, maintenance sweeps, and morning digests) fail in predictable ways:
-
-- Worker processes crash, hang, or lose power mid-step.
-- Network partitions isolate a primary worker while a secondary node assumes ownership.
-- Naive retries redo completed work or duplicate irreversible external side effects.
-- In-memory state vanishes on restart, leaving no reliable audit trail.
-- Unchecked autonomous edits risk regressions, secret leaks, or bypassed quality gates.
-
-### Design Principles
-
-| Principle | Meaning |
-| --- | --- |
-| **Recoverable by design** | Execution may stop at any boundary; durable checkpoints allow resumption from the last valid committed state. |
-| **No split-brain writes** | Exclusive ownership is enforced via time-bounded leases and monotonically increasing fencing tokens checked atomically in PostgreSQL. |
-| **Honest delivery semantics** | Targets **at-least-once execution with effectively-once outcomes** via idempotency keys and reconciliation—never claiming impossible exactly-once delivery across arbitrary external APIs. |
-| **Human-in-the-loop delivery** | Autonomous agents prepare verified branches and reports; they never bypass quality gates or silently merge into `main`. |
-| **Evidence over claims** | Execution records rely on genuine database timestamps so recovery drills, quality results, and overnight runs remain auditable. |
+- **Plans** safe issues from SonarQube Cloud. A rule must be on the allowlist, the impact must be maintainability LOW or MEDIUM, the file must have tests, and nothing excluded at pre-scan is touched. One task per file.
+- **Fixes** each task with Tirion in a fresh git worktree, behind a diff guard that allows only the task's file and at most 30 changed lines.
+- **Verifies** every fix independently: it never trusts Tirion's own "done".
+- **Opens a pull request** only after every check passes, labelled per task, for a human to review.
+- **Survives failure.** Leases, fencing tickets and Omega checkpoints in PostgreSQL let another worker take a task over from its last finished step, with nothing lost and nothing done twice.
+- **One worker at a time, with a standby.** worker-a does the work. worker-b watches and takes over only if worker-a goes silent for 60 seconds.
+- **Reports.** A live dashboard and workflow map while it runs, and a morning report at the end.
+- **Spends carefully.** It works within a budget and a time window, and backs off on quota, rate-limit, network and auth errors without using up attempts.
 
 ---
 
-## Core Capabilities
+## Quick start (one machine)
 
-Target capabilities planned across Phases 2–6:
+You need **Docker** (Docker Desktop on Windows or macOS). No `.env` file and no cloud account.
 
-- **Multi-agent developer workflows** — separated Planner, Executor, Verifier, and Reporter roles built on Omega with explicit least-privilege tool boundaries.
-- **Durable checkpoints** — versioned, SHA-256 checksummed snapshots written transactionally between workflow steps.
-- **Independent worker processes** — deployable nodes (Worker A, Worker B, ... N) decoupled from the control plane and holding no authoritative local state.
-- **Heartbeat & health tracking** — worker liveness evaluated against PostgreSQL server time, distinguishing brief delays (`suspect`) from confirmed failure (`offline`).
-- **Atomic task claiming & leases** — exclusive time-bounded ownership via `FOR UPDATE SKIP LOCKED` and a partial unique active-lease constraint.
-- **Fencing tokens** — globally monotonic tokens issued on every claim and reassignment; stale writes from outdated workers are rejected before corrupting progress.
-- **Idempotency & reconciliation** — deterministic operation keys recorded before external side effects to replay completed results and surface uncertain in-flight operations.
-- **Automated recovery & handoff** — stateless recovery loop expiring abandoned leases, validating checkpoints, escalating unsafe operations, and returning recoverable tasks to the pool.
-- **Auditable Event Ledger** — append-only timestamped log of transitions, lease events, checkpoints, fencing rejections, and recovery outcomes (with planned hash chaining).
-- **Quality-gated delivery** — planned integration with **Tirion**, **SonarQube Cloud**, automated tests, and draft pull requests requiring human approval before merge.
+```bash
+git clone https://github.com/S-BIT06/VIGILANTE.git
+cd VIGILANTE
+docker compose --profile night up -d --build
+```
+
+Open **http://localhost:3001**. There's no sign-in, and the app listens on `127.0.0.1` only. Then, in the dashboard:
+
+1. **Setup:** paste your keys and pick the repository.
+
+   | What | Details |
+   |---|---|
+   | GitHub fine-grained token | Only your fork. Repository permissions **Contents**, **Pull requests** and **Issues**: all read and write (Issues is needed for the PR label) |
+   | SonarQube Cloud | Token, organization key, project key |
+   | Model for Tirion | Provider, model and API key (Gemini 3.5 Flash Lite is the cheapest) |
+
+   Once, in SonarQube Cloud, turn **Automatic Analysis off**. In your fork, add `.github/workflows/sonar.yml` (copy `deploy/target-ci/sonar.yml`) and a `SONAR_TOKEN` Actions secret.
+2. **Pre-scan:** checks the fork, push access, Actions, the SonarQube workflow, a planner dry run, and that the workers are ready.
+3. **Start shift:** choose the window and the budget, then close the tab if you like. The night runs on the server, not in the page. When you open the dashboard again it reconnects to the live feed by itself.
+
+Your keys are stored encrypted (AES-256-GCM) under a key generated on first start and kept in a Docker volume. They never appear in a log, a URL or a command line.
+
+```bash
+docker compose --profile night down      # stop; your data stays
+docker compose --profile night down -v   # stop and delete everything, including saved keys
+```
+
+More detail: [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
+
+**What one machine protects against:** if a worker process crashes, the other one takes over. If the whole machine loses power, the night pauses. When the machine and Docker are back, every container restarts by itself and the night continues from its saved steps.
 
 ---
 
-## System Architecture
+## Running on two machines
 
-Vigilante starts as a **modular monolith** control plane paired with **independently deployable workers**. Distributed infrastructure that is unnecessary for v1 (Kubernetes, Kafka, Redis, microservice sprawl) is intentionally omitted.
+For protection against a **whole machine dying**, put the database, control and worker-b on one machine and worker-a on a second machine that connects to the first one's PostgreSQL. If the second machine dies, worker-b takes over within about a minute and the night keeps going.
 
-### Component Responsibilities
+Tonight's run used this layout on AWS (two EC2 instances in one region). The dashboard was reached through an SSH tunnel, so nothing was exposed to the internet. Any two Linux machines work the same way. For a shared server, put HTTPS in front of port 3001 and set `AUTH_MODE=accounts`, so people have to sign in.
 
-| Component | Responsibility | State Authority |
-| --- | --- | --- |
-| **Coordinator API** | Fastify HTTP control plane *(planned)* handling workflow submission, scheduling, worker registration, heartbeats, task claiming, lease renewal, checkpoint commits, operation tracking, and report queries. Hosts the stateless Recovery Coordinator loop. | Delegates to PostgreSQL |
-| **PostgreSQL** | Stores workflows, schedules, tasks, workers, leases, fencing sequence, checkpoints, operations, artifacts, and append-only events. Uses `clock_timestamp()` as the single authoritative clock. | **Authoritative** |
-| **Worker Processes** | Independent Node.js processes (Worker A, Worker B, ... N) executing Omega workflows, renewing leases, calling least-privilege tools, and writing progress exclusively via the Coordinator API. | Non-authoritative |
-| **Omega Agent Layer** | Runs separated roles via `@future-agi/omega-core`, `@future-agi/omega-sdk`, and `@future-agi/omega-memory` with strict tool allowlists. | Checkpointed to PostgreSQL |
-| **Resilience Engine** | Seven isolated modules: Checkpoint, Heartbeat, Lease, Fencing Token, Recovery Coordinator, Idempotency, and Event Ledger. | Backed by PostgreSQL |
-| **Quality & Delivery** | Runs automated tests, **Tirion** remediation, **SonarQube Cloud** scans, and draft PR preparation. | Artifacts in PostgreSQL; PRs gated on GitHub |
+---
 
-### Target Architecture Diagram
+## How a night works
 
-> Illustrates the planned target architecture (Phases 2–6), not the current Phase 1 scaffold.
+1. **Pre-scan** asks every question before the night starts, so nobody needs to touch anything afterwards.
+2. **Planner** (control): fetches open issues, keeps the safe ones, groups them by file and writes `queued` tasks. It runs at the start and **again every hour**, picking up new issues in files it hasn't planned yet.
+3. **Claim:** the active worker claims a task atomically (`FOR UPDATE SKIP LOCKED`) and gets a monotonic **ticket** (fencing token) and a 45-second lease, renewed every 10 seconds.
+4. **Executor:** creates worktree `fix/task-<id>-t<ticket>`, renders the prompt, runs `tirion --prompt … --format jsonl`, applies the diff guard, then commits and pushes. Tirion itself is not allowed to push.
+5. **CI on the fork** runs the tests and the SonarQube branch analysis.
+6. **Verifier:**
+   - runs the tests
+   - waits for SonarQube's analysis of **that exact commit**
+   - checks the quality gate
+   - checks each issue is gone and the file has no new issues
+   - on a failure, gives Tirion one repair try; after a second failure, marks the task `needs_human` with a reason
+7. **Open PR:** a draft PR labelled `sharik-task-<id>`, marked ready once open.
+8. **Reporter:** writes the morning report from the database when the window ends.
+
+---
+
+## Architecture
 
 ```mermaid
-flowchart TD
-    User["Developer / Scheduler"]
-    UI["Optional Dashboard (Phase 5)"]
-
-    subgraph ControlPlane["Coordinator Control Plane"]
-        API["Coordinator API"]
-        Res["Resilience Engine (7 Modules)"]
-    end
-
-    PG[("PostgreSQL (Authoritative Store)")]
-
-    subgraph Workers["Independent Worker Processes"]
-        WA["Worker A (Primary) — Omega Agents"]
-        WB["Worker B (Secondary) — Omega Agents"]
-    end
-
-    subgraph Delivery["Quality & Delivery Pipeline"]
-        Repo["Target Git Repository"]
-        Gate["Tirion & SonarQube Cloud"]
-        PR["Draft PR (Human Approval)"]
-    end
-
-    User -->|"Submit Workflow"| API
-    UI -.->|"Read Status & Reports"| API
-    API --> Res
-    Res -->|"ACID TX + server clock"| PG
-    API <-->|"Claim, Heartbeat, Checkpoint, Op Keys"| WA
-    API <-->|"Claim, Heartbeat, Checkpoint, Op Keys"| WB
-    WA -->|"Branch, Patch, Tests"| Repo
-    WB -->|"Branch, Patch, Tests"| Repo
-    Repo -->|"Remediate & Scan"| Gate
-    Gate -->|"Gate Verdict"| PR
+flowchart LR
+    You["You (dashboard)"] --> Web["Web app<br/>Fastify + React"]
+    Web --> PG[("PostgreSQL<br/>tasks, leases, tickets,<br/>checkpoints, events")]
+    Control["Control<br/>pre-scan, planner,<br/>scheduler, reporter"] --> PG
+    WA["Worker A (active)<br/>Omega + Tirion"] --> PG
+    WB["Worker B (standby)<br/>Omega + Tirion"] --> PG
+    WA --> GH["GitHub fork<br/>branches + PRs"]
+    WB --> GH
+    GH --> SQ["SonarQube Cloud<br/>analysis + gate"]
+    SQ --> WA
+    SQ --> WB
+    Control --> Report["Morning report"]
 ```
 
-> **Worker-to-Database Isolation:** Remote worker mutations pass through the authenticated Coordinator API so secondary nodes do not require direct PostgreSQL credentials over the network.
+| Part | Job |
+|---|---|
+| **PostgreSQL** | The only shared state: tasks, issues, leases, tickets, Omega checkpoints (`omega_workflow_runs`), events, encrypted settings |
+| **Control** | Pre-scan, hourly planner, window and budget enforcement, outage detection, morning report |
+| **Workers** | Executor + Verifier as an Omega workflow (`fix → verify → open_pr`, with a repair edge), one task at a time |
+| **Web app** | Fastify 5 + TypeScript server, React 19 + Vite + Tailwind client. Mirrors the backend's state and streams it live over SSE |
+| **Supervisor** | `scripts/supervise.js` decrypts the settings for control and the workers, and restarts them when you change a key |
 
-### Current Phase 1 Omega Scaffold
-
-The repository currently implements a minimal governed Omega agent execution path:
-
-- **Entry point (`src/index.js`)** — starts an Omega harness via `defineHarness` from `@future-agi/omega-sdk`, selects the platform sandbox via `sandboxFor`, executes the greeter agent, and cleanly shuts down the harness in `finally`.
-- **Greeter agent (`src/agents/nightShiftAgent.js`)** — defines `night-shift-greeter` using `harness.defineAgentProcess` scoped to `["fs:runs"]`, writing one timestamped `"hello night shift"` log per run into `OMEGA_RUNS_DIR` (default `runs/`) with `flag: "wx"` so existing files are never overwritten.
-- **Windows workspace provider (`src/sandbox/workspaceOnlyProvider.js`)** — selects Omega's built-in `"local"` provider outside Windows and `WorkspaceOnlyProvider` on Windows to avoid an `EPERM` directory-`fsync` error in Omega `1.4.2`. Refuses `exec`, `collectArtifacts`, and deletion outside its base directory.
-- **Unit tests (`test/nightShiftAgent.test.js`)** — `node:test` suite verifying Windows-safe filenames, non-overwriting log creation, governed harness execution, platform sandbox selection, and safety refusals.
-
-### Planned Omega Agent Roles
-
-| Role | Responsibility | Tool Boundary |
-| --- | --- | --- |
-| **Planner** | Decomposes a workflow goal and repository context into ordered tasks with acceptance criteria. | Non-mutating (empty or read-only allowlist) |
-| **Executor** | Executes assigned work on an isolated Git branch (with Tirion remediation where configured) and runs tests. | Scoped, idempotency-guarded tools only |
-| **Verifier** | Checks diffs, test results, policy rules, and SonarQube Cloud quality-gate verdicts. | Non-mutating; cannot edit code or merge |
-| **Reporter** | Builds Markdown and JSON morning reports strictly from persisted PostgreSQL events and artifacts. | Non-mutating; grounded in verified records only |
-
-> **Omega Package Scope:** Official packages are installed from `@future-agi/*` (`@future-agi/omega-core`, `@future-agi/omega-sdk`, `@future-agi/omega-memory`, currently pinned at `1.4.2`). Patterns are informed by [`future-agi/omega`](https://github.com/future-agi/omega), specifically `examples/cookbook/39-crash-safe-workflow` and `examples/cookbook/41-nightly-scheduled-agent` (alongside related examples `40` and `42`).
+The Omega agents are Pre-scan, Planner, Scheduler and Reporter (`src/agents/`), plus the per-task workflow (`src/worker/taskWorkflow.js`). Full design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ---
 
-## Crash Recovery & Worker Handoff
+## Crash recovery and failover
 
-### Step-by-Step Recovery Flow
+| What fails | What happens |
+|---|---|
+| A worker process crashes | Docker restarts it. It resumes from the task's saved step |
+| The active worker's machine dies | Its lease expires after 45 s. worker-b sees worker-a silent for 60 s, records a `failover` event, claims the task with a **higher ticket**, and continues from the last finished step |
+| The old worker wakes up | Its writes carry the old ticket, so they update 0 rows. It logs `fenced` and drops the task |
+| Died while fixing | The fix is redone from the last pushed commit (at-least-once execution) |
+| Died after the push, or while verifying | The same commit is pushed to the new branch and verified, without running Tirion again |
+| Died while opening the PR | The PR is looked up by its label, so it's never opened twice |
+| A task keeps crashing workers | After repeated claims it's marked `needs_human` (`crash_loop`) |
+| Quota, rate limit, network or auth error | Backs off 30 s, 60 s … up to 15 min, without using up an attempt |
+| Budget reached | The job stops. Workers finish their current step |
 
-1. **Register & claim:** Worker A registers and atomically claims a queued task inside PostgreSQL, receiving a time-bounded lease and a strictly increasing fencing token (e.g., `101`).
-2. **Checkpoint write-through:** After each Omega step boundary, Worker A persists a versioned, checksummed checkpoint validated against its active lease and token (`101`) before starting the next step.
-3. **Register side effect:** Before running an external side effect, Worker A records a deterministic operation key (`status = 'started'`, `fencing_token = 101`).
-4. **Crash or partition:** Worker A stops unexpectedly or loses connectivity; heartbeats and renewals cease.
-5. **Health classification:** Evaluated against PostgreSQL `clock_timestamp()`, brief silence marks Worker A `suspect` (warning only); prolonged silence marks it `offline`.
-6. **Lease expiry & sweep:** Once `expires_at` passes server time, the stateless Recovery Coordinator expires the lease, validates the latest committed checkpoint (falling back to an earlier valid checkpoint on corruption), and marks orphaned `started` operations `uncertain` for reconciliation or human review (`needs_review`).
-7. **Atomic takeover:** Recoverable tasks move to `pending_recovery`. Worker B atomically claims the task, receives a higher fencing token (`102 > 101`), and restores the latest valid checkpoint.
-8. **Resume without duplication:** Completed steps are skipped; succeeded operations replay cached results; uncertain operations reconcile before retrying.
-9. **Stale worker fencing:** Any delayed write from Worker A carrying token `101` matches zero rows against current token `102`, is logged as `fencing.write_rejected`, and returns `409 Conflict` so the stale runner aborts fail-closed.
-10. **Finalize & report:** Worker B commits the final checkpoint, releases the lease, marks the task `succeeded`, and records verified artifacts for the morning report.
-
-### Worker Handoff Sequence Diagram
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant WA as "Worker A (Primary)"
-    participant Coord as "Coordinator"
-    participant PG as "PostgreSQL"
-    participant WB as "Worker B (Secondary)"
-
-    WA->>Coord: Register worker-a
-    WB->>Coord: Register worker-b
-    WA->>Coord: Claim task
-    Coord->>PG: Lock task and grant lease (token 101, TTL 30s)
-    PG-->>Coord: Assigned (token 101)
-    Coord-->>WA: Task + fencingToken 101
-
-    WA->>Coord: Commit checkpoint v1 (token 101)
-    Coord->>PG: Verify token 101 and store v1
-    PG-->>Coord: Committed v1
-
-    WA->>Coord: Start external op (opKey, token 101)
-    Note over WA: Crash / SIGKILL / Network partition
-    WA--xCoord: Heartbeats and renewals stop
-
-    Coord->>PG: Mark worker-a suspect then offline
-    Coord->>PG: Expire lease 101, validate v1, flag op uncertain, set pending_recovery
-
-    WB->>Coord: Claim task
-    Coord->>PG: Claim pending_recovery (token 102, TTL 30s)
-    PG-->>Coord: Checkpoint v1 + fencingToken 102
-    Coord-->>WB: Task + v1 + fencingToken 102
-
-    WB->>Coord: Reconcile opKey (token 102)
-    Coord-->>WB: Resolved outcome (replay or safe retry)
-
-    WA->>Coord: Late write (checkpoint v2, token 101)
-    Coord->>PG: Compare token 101 vs current 102
-    PG-->>Coord: 0 rows updated (rejected)
-    Coord->>PG: Record fencing.write_rejected
-    Coord-->>WA: 409 Conflict - stale token, abort
-
-    WB->>Coord: Commit checkpoint v2 (token 102)
-    Coord->>PG: Verify token 102 and store v2
-    WB->>Coord: Complete task (token 102)
-    Coord->>PG: Release lease and mark task succeeded
-```
-
-### Task & Recovery State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> queued
-    queued --> leased: "Atomic claim (token++)"
-    leased --> running: "Start step"
-    running --> checkpointed: "Write-through commit"
-    checkpointed --> running: "Next step"
-    running --> succeeded: "Verified & lease released"
-    running --> lease_expired: "TTL elapsed"
-    leased --> lease_expired: "Died before start"
-    lease_expired --> recovering: "Recovery sweep"
-    recovering --> pending_recovery: "Checkpoint valid & safe"
-    recovering --> needs_review: "Uncertain external effect"
-    recovering --> failed_terminal: "Max attempts reached"
-    pending_recovery --> leased: "Healthy worker claims (token++)"
-    needs_review --> pending_recovery: "Human approves resume"
-    needs_review --> cancelled: "Human aborts"
-    succeeded --> [*]
-    failed_terminal --> [*]
-    cancelled --> [*]
-```
+If an Omega checkpoint and the `tasks` row disagree, the row wins and a `checkpoint_mismatch` event is logged.
 
 ---
 
-## Resilience Engine
+## The dashboard
 
-Each fault-tolerance concern is isolated in its own module so invariants can be verified independently:
+- **Dashboard:** progress, live events, costs, workers.
+- **Workflow:** a read-only map of the system (you, the web app, PostgreSQL, control, worker A, worker B, the GitHub fork, the SonarQube gate, the morning briefing). Every node shows its live status, and animated packets show work flowing. Worker B shows "Standby" until it takes over.
+- **Live night, Pull requests, Reports, Task detail:** the night as it happens and afterwards.
+- **Setup, Pre-scan, Start shift, Settings:** keys, checks and starting a night.
 
-| Module | Purpose | Mechanism |
-| --- | --- | --- |
-| **Checkpoint Manager** | Save, version, validate, and restore progress. | Monotonic `version` per task, SHA-256 checksum, atomic write + pointer update guarded by fencing token, fallback to the latest valid earlier checkpoint on corruption. |
-| **Heartbeat Monitor** | Distinguish brief delays from confirmed failure. | Compared against PostgreSQL `clock_timestamp()`: `healthy` → `suspect` (warning only) → `offline` (recoverable after lease expiry). Planned defaults: `5s` beat, `15s` suspect, `30s` dead. |
-| **Lease Manager** | Enforce temporary exclusive ownership. | Atomic claim via `FOR UPDATE SKIP LOCKED`, partial unique index limiting one `active` lease per task, periodic renewal, self-fencing abort on failed renewal. Planned default TTL: `30s`. |
-| **Fencing Token Manager** | Block stale writes from outdated workers. | Globally monotonic PostgreSQL `BIGINT` sequence (`fencing_token_seq`). Every state write, checkpoint, and completion validates `current_fencing_token` and an unexpired lease. |
-| **Recovery Coordinator** | Detect abandoned work and coordinate resume. | Stateless periodic loop (planned default: `5s` sweep). Restart loses zero state because PostgreSQL holds all leases, checkpoints, and operation records. |
-| **Idempotency Manager** | Prevent duplicate side effects. | `UNIQUE` deterministic `operation_key` written as `started` before external calls and `succeeded` with results afterward; orphaned `started` rows move to reconciliation or `needs_review`. |
-| **Event Ledger** | Audit execution history with real timestamps. | Append-only `execution_events` table with monotonic `seq_id`, PostgreSQL `clock_timestamp()`, actor/task/token attribution, secret-redacted payloads, and planned SHA-256 hash chaining. |
-
-### Planned PostgreSQL Tables
-
-`workflow_schedules`, `workflows`, `tasks`, `workers`, `worker_leases`, `checkpoints`, `operations`, `artifacts`, and `execution_events`.
-
-All lease timeouts and heartbeat ages are evaluated using PostgreSQL `clock_timestamp()` to eliminate worker clock-skew split-brain risks.
-
-### Delivery Guarantee: At-Least-Once with Effectively-Once Outcomes
-
-A worker can complete a third-party call (Git API, CI trigger, LLM request) and crash before persisting the acknowledgment. Without distributed two-phase commit across arbitrary external systems, literal **exactly-once** execution cannot be guaranteed.
-
-Vigilante therefore targets:
-
-1. **At-least-once execution** — an in-flight step interrupted by a crash may run again after recovery.
-2. **Effectively-once durable outcomes** — succeeded operations replay from persisted results without re-running, external calls carry idempotency keys where supported, and orphaned in-flight operations reconcile or pause for `needs_review` instead of duplicating irreversible actions.
+The live feed reconnects by itself after a dropped connection, a sleeping laptop or a closed tab, and fills in everything that happened meanwhile.
 
 ---
 
-## Technology Stack
+## Tonight's run (evidence)
 
-| Layer | Current / Planned | Notes |
-| --- | --- | --- |
-| **Language & Runtime** | JavaScript (ESM) / Node.js `>=22.18.0` *(current)*; TypeScript *(planned)* | Matches Omega's Node.js engine requirement. |
-| **Agent Framework** | Future AGI Omega (`@future-agi/omega-core`, `@future-agi/omega-sdk`, `@future-agi/omega-memory` `1.4.2`) | Core execution framework and scoped memory. |
-| **Database** | PostgreSQL *(planned; Docker Compose drafted)* | ACID transactions, `FOR UPDATE SKIP LOCKED`, partial unique indexes, monotonic sequences, authoritative clock. |
-| **Control Plane API** | Fastify *(planned)* | Lightweight modular-monolith HTTP API. |
-| **Validation** | Zod *(planned)* | Runtime contract validation for APIs, checkpoints, agent outputs, and config. |
-| **Testing** | `node:test` + experimental coverage *(current)*; Vitest *(planned)* | Phase 1 scaffold generates `coverage/lcov.info` with zero extra test dependencies. |
-| **Containers** | Docker Compose *(drafted)* | Reproducible local PostgreSQL instance. |
-| **CI / Collaboration** | GitHub & GitHub Actions *(CI planned)* | Build, lint, test, integration checks, and draft PR flow. |
-| **Coding & Remediation** | Sonar Tirion | Primary coding tool for hackathon development and planned remediation hook. |
-| **Quality Gate** | SonarQube Cloud | Enforced static analysis and security gate on `main`. |
-| **Optional Dashboard** | Next.js *(deferred to Phase 5)* | Read-only monitoring and morning report UI, built only if time permits after core gates pass. |
+**Job #2 on `karthikm-ux/async`** (a fork of `caolan/async`, MIT). Window **Dec 23, 2026, 16:57 → 22:57 IST** (6 hours), budget $10, one active worker plus a standby, on two AWS EC2 instances.
 
----
+> Run in progress at the time of writing. Final numbers, the event log and the morning report will be added under `docs/evidence/` when the window closes.
 
-## Repository Structure
+**Timeline so far**
 
-### Current (Phase 1 Scaffold)
+| Time (IST) | Event |
+|---|---|
+| 16:57 | Night started from the dashboard. 27 tasks planned from 37 safe S3504 issues |
+| 16:57–18:00 | Setup problems found and fixed live: GitHub token permissions (Contents, then Issues, then Pull requests), and a bug where SonarQube Cloud doesn't list analyses for short-lived branches (fixed in `83e21af`) |
+| 17:40 | Standby mode deployed: worker-b stands by, worker-a works |
+| 18:02 | First verified pull request opened |
+| 18:41:31 | **Pull-the-plug test:** the worker-a machine was force-stopped mid-task (task 22, fixing step) |
+| 18:42:31 | worker-b recorded `failover` (worker-a silent 67 s), took task 22 over and carried on from its saved step, then pushed and verified it |
+| 18:43:53 | worker-a's machine started again. worker-a rejoined by itself and opened PR #23. worker-b went back to standby |
+| ~19:00 | All 27 planned tasks done: 27 verified PRs. Cost about $0.43 |
+| 19:30 | Hourly plan picks up newly seeded issues (see below) |
 
-```text
-.
-├── src/
-│   ├── agents/
-│   │   └── nightShiftAgent.js       # Governed night-shift-greeter Omega agent
-│   ├── sandbox/
-│   │   └── workspaceOnlyProvider.js # Windows-safe workspace-only sandbox provider
-│   └── index.js                     # Harness entry point
-├── test/
-│   └── nightShiftAgent.test.js      # node:test unit suite
-├── runs/                            # Timestamped output logs written by the greeter
-├── .omega/                          # Runtime Omega harness state (git-ignored)
-├── coverage/                        # Test coverage output (git-ignored)
-├── .env.example                     # Secret-free configuration template
-├── .gitignore
-├── .npmrc
-├── docker-compose.yml               # Local PostgreSQL service definition
-├── package.json
-├── package-lock.json
-├── pnpm-workspace.yaml
-├── sonar-project.properties         # Phase 1 SonarQube Cloud config
-├── LICENSE
-└── README.md
-```
+**Seeded issues, disclosed.** The first plan ran out of safe work after about two hours. To give the rest of the window real work, we turned 32 `const`/`let` declarations in the fork's `lib/` back into `var` (commit `ec3c0e2`, *"seed var declarations for the Vigilante demo night"*). Lint stayed clean and all 703 tests passed. SonarQube flagged 11 of them, and the hourly planner picks up the ones in files not already handled. Everything else in the log is unmodified.
 
-### Planned Target Layout
-
-```text
-vigilante/                           # [PLANNED]
-├── apps/
-│   ├── coordinator/                 # Control plane API + stateless Recovery Coordinator
-│   ├── worker/                      # Standalone Omega worker CLI (Worker A / B / N)
-│   └── dashboard/                   # Optional Next.js UI (deferred to Phase 5)
-├── packages/
-│   ├── contracts/                   # Shared Zod schemas, DTOs, state enums, errors
-│   ├── persistence/                 # PostgreSQL pool, migrations, repositories
-│   ├── resilience/                  # 7 independent resilience modules
-│   ├── agents/                      # Planner, Executor, Verifier, Reporter specs
-│   ├── quality/                     # Tirion adapter, test runner, Sonar client, PR guard
-│   └── observability/               # Structured logger, redaction, morning report builder
-├── db/migrations/                   # Ordered forward-only SQL migrations
-├── docs/
-│   ├── architecture/                # System, worker, data flow, recovery, DB, security
-│   ├── adr/                         # Architecture Decision Records
-│   ├── evidence/                    # Verified drill outputs and run logs (Phase 6)
-│   ├── recovery-protocol.md
-│   ├── api.md
-│   ├── testing.md
-│   └── AI_TOOLS.md
-├── scripts/                         # Migration, restart demo, handoff demo, 6h soak runner
-├── tests/
-│   ├── integration/                 # Real PostgreSQL concurrency & constraint tests
-│   └── chaos/                       # SIGKILL, partition, corruption & handoff drills
-└── .github/workflows/               # CI and SonarQube Cloud quality-gate workflows
-```
+Every timestamp, commit SHA and PR number above can be checked on GitHub and SonarQube Cloud.
 
 ---
 
-## Development Roadmap
+## Safety and quality rules
 
-| Phase | Milestone | Scope & Exit Criteria | Status |
-| --- | --- | --- | --- |
-| **0** | **Audit & Planning** | Repository/toolchain audit, Omega cookbook review (`39`, `40`, `41`, `42`), architecture, diagrams, schema proposal, recovery protocol, risks, and test plan. | Completed |
-| **1** | **Architecture Freeze & Omega Scaffold** | Repository configuration, `@future-agi/omega-*` setup, `night-shift-greeter` scaffold, Windows sandbox provider, unit tests, SonarQube config, and frozen architecture docs/ADRs. | In progress |
-| **2** | **Core Execution Engine** | PostgreSQL migrations/repositories, Zod contracts, Planner/Executor/Verifier/Reporter orchestration, and Coordinator workflow API. | Planned |
-| **3** | **Resilience Engine** | All 7 resilience modules, write-through checkpointing, fail-closed fencing, heartbeat classification, and Recovery Coordinator. | Planned |
-| **4** | **Distributed Worker Handoff** | Standalone worker CLI, graceful drain and self-fencing abort, Worker A → Worker B failover, operation reconciliation, and partition tests. | Planned |
-| **5** | **Quality, Reporting & Observability** | Tirion adapter, structured logs, Morning Report generator, GitHub Actions CI, SonarQube Cloud quality gate, human-gated PR helper, and optional Next.js dashboard. | Planned |
-| **6** | **Failure Testing & Validation** | Full unit/integration/chaos suites, recorded same-process restart and dual-worker pull-the-plug drills, and a genuine ≥ 6-hour unattended run with real timestamps. | Planned |
+- **Rules:** `config/rules.json` allows S3504 (`var` → `let`/`const`), denies the risky ones (S3776, S107, S138, S1192, S1172) and sends some cases to a human.
+- **Diff guard:** exactly one file, at most 30 changed lines, not empty.
+- **Tirion's sandbox** (`config/tirion-worker-settings.toml`): may edit and run tests; may not push, delete files or use the web.
+- **Human merge only:** PRs are opened for review, never merged.
+- **Secrets:** never committed, never logged (redaction plus a secret scan), stored encrypted. The repo has `npm run lint:secrets`.
+- **SonarQube gate on every fix branch:** a fix that fails the gate never becomes a PR.
 
 ---
 
-## Testing & Reliability
+## Testing
 
-No fabricated metrics, fake logs, or skipped quality checks are permitted. Planned verification spans five tiers:
-
-| Tier | Scope | Status |
-| --- | --- | --- |
-| **Unit Tests** | Greeter filenames, non-overwrite writes, harness execution, platform sandbox selection, provider safety refusals (`node:test`). Expanding to state transitions, Zod schemas, checksums, redaction, and report formatting. | Phase 1 scaffold implemented; broader suite planned |
-| **PostgreSQL Integration** | Concurrent task claiming, partial unique lease index, monotonic fencing tokens across restarts, checkpoint versioning, append-only ledger, `clock_timestamp()` expiry. | Planned |
-| **Failure Injection** | Interrupted checkpoint TX rollback, corrupt checkpoint fallback, `suspect` vs `offline` timing, network partition beyond lease TTL, Recovery Coordinator restart, duplicate operation reconciliation. | Planned |
-| **Pull-the-Plug Drills** | (1) Same-process restart from checkpoint. (2) Dual-worker handoff: Worker A killed mid-run → lease expires → Worker B claims with higher token → restores checkpoint → completes without repeating finished steps → stale Worker A writes rejected. | Planned |
-| **Six-Hour Unattended Run** | Real scheduled run ≥ 6 hours with a live configured LLM provider and PostgreSQL producing genuine timestamped events, checkpoints, and a Morning Report (never substituted with scripted CI models). | Planned |
-
----
-
-## Getting Started
-
-> The commands below run the **current Phase 1 scaffold only**. Distributed infrastructure (Coordinator API, PostgreSQL migrations, independent workers) is not yet operational.
-
-### Prerequisites
-
-- **Node.js** `>= 22.18.0`
-- **npm**
-- **Git**
-
-### Setup
-
-```powershell
-git clone <repository-url>
-cd vigilante
+```bash
 npm install
-Copy-Item .env.example .env
+npm test            # backend: node:test, 691 tests (needs PostgreSQL for the DB tests)
+npm run coverage    # writes coverage/lcov.info
 ```
 
-*(Editing `.env` is optional for the Phase 1 scaffold—set `OMEGA_RUNS_DIR` or `OMEGA_HARNESS_DIR` only if overriding defaults. Never commit credentials or secrets.)*
+The suite covers claims under concurrency, fencing, leases, checkpoints, the planner, the verifier (including short-lived SonarQube branches), takeovers, standby and failover, outages, backoff, the diff guard, redaction and the reporter. A `kill -9` drill (`scripts/pull-the-plug.sh`, `scripts/docker-pull-the-plug.sh`) checks that a killed worker resumes with exactly one Tirion run and one PR.
 
-### Run the Scaffold Agent
+---
 
-```powershell
-npm start
-```
-
-Starts `night-shift-greeter` via the Omega harness (loading `.env` if present with `--env-file-if-exists=.env`) and writes a timestamped file under `runs/`:
+## Repository layout
 
 ```text
-[<ISO-8601-timestamp>] hello night shift
+src/
+  agents/      Omega agents: pre-scan, planner, scheduler, reporter
+  control/     planner, scheduler (hourly plans, window, budget), pre-scan, reporter, CLIs
+  worker/      claim loop with standby, executor (Tirion), verifier, PR opening, checkpoints
+  shared/      config, PostgreSQL access, GitHub and SonarQube clients, redaction, settings
+web/
+  server/      Fastify API, backend bridge, SSE live feed, encrypted settings
+  client/      React dashboard, workflow map, setup, pre-scan, live night, reports
+db/migrations/ ordered SQL migrations
+config/        rules.json, Tirion worker settings
+prompts/       Tirion fix prompts
+scripts/       supervisor, Docker entrypoint, pull-the-plug drills, doctor, stress tests
+deploy/        fork CI workflow (target-ci), systemd units
+docs/          ARCHITECTURE.md, QUICKSTART.md, build log
+test/          node:test suite and fixtures
+docker-compose.yml, Dockerfile
 ```
 
-### Run Tests & Coverage
+---
 
-```powershell
-npm test
-npm run coverage
-```
+## Known limits
 
-`npm run coverage` writes `coverage/lcov.info` using Node's `--experimental-test-coverage` flag.
-
-### SonarQube Configuration
-
-`sonar-project.properties` currently targets:
-
-- **Sources:** `src`
-- **Tests:** `test`
-- **Coverage:** `coverage/lcov.info`
-
-Run `npm run coverage` before scanning. Live cloud analysis requires valid SonarQube Cloud organization, project key, and token configuration stored securely outside Git.
-
-### Windows Compatibility
-
-Omega `1.4.2`'s built-in local sandbox `fsync`s workspace directories during ownership tracking, which Windows rejects with `EPERM`.
-
-- **Windows (`win32`):** uses `WorkspaceOnlyProvider` (`src/sandbox/workspaceOnlyProvider.js`) to manage workspace folders under `<harnessDir>/workspaces` (default `.omega/night-shift/workspaces`) while refusing governed execution (`ctx.exec`, `ctx.verify`, and `ctx.artifacts.store`).
-- **Linux, macOS, and WSL:** uses Omega's built-in `"local"` sandbox provider.
-
-For full governed execution on Windows, run inside **WSL** or a Linux environment.
+- The control machine and its database are a single point of failure. If they go down, workers pause; nothing is lost.
+- Execution is at-least-once: a step interrupted mid-way (for example a Tirion run) is redone. Fenced writes and PR lookup by label prevent duplicate outcomes.
+- "Verified fixed" means SonarQube no longer reports the issue on the fix branch. The count on `main` only drops once a human merges the PR.
+- Omega can't run commands on plain Windows, so the workers run in Linux containers. Docker Desktop handles that.
+- On one machine, a power cut pauses the night instead of failing over. Use two machines for that.
 
 ---
 
-## Project Status
+## License
 
-| Area | Status | Notes |
-| --- | --- | --- |
-| Audit & toolchain review | Completed | Repository, tooling, and Omega package metadata reviewed. |
-| Architecture & recovery design (Phase 0) | Completed | Modular monolith, PostgreSQL, independent workers, 7 resilience modules, and test strategy defined. |
-| Initial Omega scaffold | Implemented | `night-shift-greeter`, harness integration, Windows `WorkspaceOnlyProvider`, and `node:test` suite. |
-| Architecture freeze & docs (Phase 1) | In progress | Remaining docs, ADRs, Omega contract checks, and aligning legacy identifiers to `Vigilante`. |
-| Coordinator API & PostgreSQL (Phase 2) | Not started | Planned. |
-| Resilience Engine (Phase 3) | Not started | Planned. |
-| Dual-worker handoff (Phase 4) | Not started | Planned. |
-| Tirion, SonarQube CI & Morning Reports (Phase 5) | Not started | Planned. |
-| Optional Next.js dashboard (Phase 5) | Deferred | Only if time permits after core resilience and quality gates pass. |
-| Pull-the-plug drills & 6-hour run (Phase 6) | Not started | No verified distributed recovery or overnight soak logs exist yet. |
-
----
-
-## Security & Quality Principles
-
-- **Secrets hygiene:** `.env`, keys, tokens, and credentials are never committed; persisted checkpoints and event payloads will be redacted prior to storage.
-- **Least-privilege agents:** Planner, Verifier, and Reporter roles are explicitly restricted from mutating tools; Executor tools stay confined to isolated task branches.
-- **Quality-gate integrity:** SonarQube Cloud quality gates on `main` must pass genuinely—rules are never weakened or bypassed.
-- **Human merge authority:** Autonomous workflows prepare verified branches and draft PRs; human review and approval are mandatory before merge.
-- **Tooling transparency:** Tirion is the primary coding tool for the hackathon submission; assisting AI coding tools will be documented in `docs/AI_TOOLS.md`.
-
----
-
-## Contributing & License
-
-### Contributing
-
-Full contributor guides (`CONTRIBUTING.md`), branch protection rules, and PR checklists will be added alongside CI and SonarQube Cloud configuration. Expected norms:
-
-- Keep changes modular, strongly typed, and tested.
-- Never commit secrets, credentials, or fabricated execution evidence.
-- Pass CI and the SonarQube Cloud quality gate before requesting human review.
-- Never force-push or overwrite existing history without explicit approval.
-
-### Contributors
-
-- **Maintainers:** *Vigilante team (to be listed).*
-- **Hackathon:** WeMakeDevs NightShift Hackathon 2026.
-
-### License
-
-The repository includes an MIT [LICENSE](LICENSE) file. `package.json` currently sets `"license": "UNLICENSED"` and should be aligned with the repository's intended license before public release.
-
----
-
-*Built for the WeMakeDevs NightShift Hackathon 2026.*
+MIT, see [LICENSE](LICENSE).

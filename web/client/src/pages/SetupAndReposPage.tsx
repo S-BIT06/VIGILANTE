@@ -436,9 +436,10 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-mute">
                   Create it at github.com → Settings → Developer settings → Fine-grained tokens. Repository
-                  access: only your fork of the target. Permissions: <strong>Contents</strong> and{' '}
-                  <strong>Pull requests</strong>, read and write. The night pushes fix branches to your fork and
-                  opens pull requests there; it never merges.
+                  access: only your fork of the target. Permissions: <strong>Contents</strong>,{' '}
+                  <strong>Pull requests</strong> and <strong>Issues</strong>, all read and write (Issues is for
+                  the label on each pull request). The night pushes fix branches to your fork and opens pull
+                  requests there; it never merges.
                 </p>
               </form>
             </section>

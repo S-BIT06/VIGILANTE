@@ -22,7 +22,7 @@ app only listens on `127.0.0.1`, so only this computer can reach it.
 
 | Step | What you give | Where to get it |
 | --- | --- | --- |
-| GitHub | A fine-grained token: only your fork, **Contents** and **Pull requests** read and write | github.com → Settings → Developer settings → Fine-grained tokens |
+| GitHub | A fine-grained token: only your fork, **Contents**, **Pull requests** and **Issues** read and write (Issues is for the PR label) | github.com → Settings → Developer settings → Fine-grained tokens |
 | SonarQube Cloud | A token, the project key and the organization key | SonarQube Cloud → My Account → Security; the project's Information page |
 | Repository | Owner, name and branch of **your fork** (base branch `main`) | |
 | Model | Provider, model and API key for Tirion (Gemini 3.5 Flash Lite is the cheapest) | aistudio.google.com/apikey for Gemini |
