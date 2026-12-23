@@ -23,6 +23,7 @@ import {
   stopJob
 } from "../shared/db.js";
 import { createLogger } from "../shared/logger.js";
+import { createGithub } from "../shared/github.js";
 import { redact } from "../shared/redact.js";
 import { createSonarClient } from "../shared/sonar.js";
 import { sleepUnlessAborted } from "../shared/time.js";
@@ -323,6 +324,7 @@ export async function main(env = process.env, options = {}) {
   const secrets = [config.sonar.token, config.github.token, config.databaseUrl];
   const logger = createLogger({ component: "control", workerId: config.workerId, stream: /** @type {any} */ (stdout), secrets });
   const pool = createPool(config.databaseUrl);
+  const github = createGithub({ token: config.github.token, env });
   const stop = new AbortController();
   const onSignal = () => stop.abort();
   signals.once("SIGTERM", onSignal);
@@ -343,6 +345,7 @@ export async function main(env = process.env, options = {}) {
             jobId: job.id,
             runsDir: path.resolve(config.runsDir),
             summarize: createTirionSummarizer({ models: config.tirionModels, env }),
+            fetchDiff: (prUrl) => github.getPrDiff(job.repo, prUrl),
             secrets
           }),
         log: logger

@@ -7,6 +7,7 @@ import { writeReport } from "../control/reporter.js";
  * @property {string|number} jobId
  * @property {string} runsDir
  * @property {(facts: string) => Promise<string|null>} [summarize] The optional model call.
+ * @property {(prUrl: string) => Promise<string>} [fetchDiff] Reads the diff of a pull request.
  * @property {string[]} [secrets]
  */
 

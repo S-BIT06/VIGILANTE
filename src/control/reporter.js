@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getJob, listTasks } from "../shared/db.js";
 import { redact } from "../shared/redact.js";
+import { addDiffs, collectFixes, duration, fixesSection } from "./fixDetails.js";
 import { formatDuration, longestUnattendedStretch, parseOutages, toMinutes, totalDowntimeSeconds } from "./outages.js";
 
 /**
@@ -43,6 +44,7 @@ import { formatDuration, longestUnattendedStretch, parseOutages, toMinutes, tota
  * @property {import("./outages.js").Stretch} unattended The longest span of the job's run with no outage.
  * @property {{ runs: number, tokens: number, costUsd: number, byModel: Record<string, number>, fallbacks: number }} tirion
  * @property {{ runs: number, inputTokens: number, outputTokens: number, totalTokens: number, costUsd: number, verifiedFixes: number, tokensPerFix: number|null, autofixTasks: number }} tokenUse
+ * @property {import("./fixDetails.js").FixDetail[]} fixes What was wrong, how it was fixed and how long it took, per finished task.
  * @property {number} duplicateWork Tasks with more than one finished Tirion fix run for one attempt, or more than one PR opened.
  */
 
@@ -103,10 +105,13 @@ async function loadEvents(db, jobId) {
 /**
  * @param {import("../shared/db.js").Queryable} db
  * @param {string|number} jobId
- * @returns {Promise<Array<{ rule: string, deferred: boolean, verified_fixed: boolean }>>}
+ * @returns {Promise<import("./fixDetails.js").IssueRow[]>}
  */
 async function loadIssues(db, jobId) {
-  const { rows } = await db.query("SELECT rule, deferred, verified_fixed FROM task_issues WHERE job_id = $1", [jobId]);
+  const { rows } = await db.query(
+    "SELECT task_id, rule, rule_name, message, file, line, deferred, verified_fixed FROM task_issues WHERE job_id = $1 ORDER BY file, line",
+    [jobId]
+  );
   return rows;
 }
 
@@ -296,6 +301,7 @@ export async function collectReport(db, jobId) {
     unattended: longestUnattendedStretch(span.start, span.end, outages),
     tirion: countTirion(events, tasks),
     tokenUse: countTokenUse(events, tasks),
+    fixes: collectFixes(tasks, events, issues),
     duplicateWork: countDuplicateWork(events)
   };
 }
@@ -315,6 +321,32 @@ function cell(text) {
  */
 function table(header, rows) {
   return [`| ${header.join(" | ")} |`, `|${header.map(() => " --- ").join("|")}|`, ...rows.map((row) => `| ${row.map(cell).join(" | ")} |`)];
+}
+
+/**
+ * @param {ReportData} data
+ * @returns {string[]}
+ */
+function glanceSection({ job, tasks, tasksByStatus, issueTotals, pullRequests, needsHuman, tirion, fixes }) {
+  const totals = fixes.map((fix) => fix.times.total).filter((seconds) => seconds !== null).sort((a, b) => a - b);
+  const median = totals.length > 0 ? totals[Math.floor((totals.length - 1) / 2)] : null;
+  return [
+    "## At a glance",
+    ...table(
+      ["What", "Result"],
+      [
+        ["Repository", job.repo],
+        ["Files fixed", `${tasksByStatus.done} of ${tasks.length}`],
+        ["Issues fixed and verified", `${issueTotals.verifiedFixed} of ${issueTotals.found}`],
+        ["Pull requests to review", String(pullRequests.length)],
+        ["Needs a human", String(needsHuman.length)],
+        ["Median time per file", duration(median)],
+        ["Model cost", `$${tirion.costUsd.toFixed(4)}`]
+      ]
+    ),
+    "",
+    "Nothing was merged. Review each pull request and merge the ones you want."
+  ];
 }
 
 /**
@@ -420,9 +452,9 @@ function outagesSection({ outages }) {
 function unattendedSection({ unattended }) {
   const stamp = (/** @type {Date} */ date) => `${formatUtcStamp(date)} / ${formatIstStamp(date)} IST`;
   return [
-    "## Longest unattended stretch",
+    "## Longest stretch without an outage",
     `- ${formatDuration(unattended.seconds)} (${toMinutes(unattended.seconds)} minutes), from ${stamp(unattended.from)} to ${stamp(unattended.to)}`,
-    "- The longest span of the run with no outage in it: the span the 6-hour rule is judged on."
+    "- This counts outages only. It is not the unattended time, because the report cannot know when a person stepped in."
   ];
 }
 
@@ -466,16 +498,19 @@ function tokenUseSection({ tokenUse }) {
 /**
  * @param {ReportData} data
  * @param {string|null} [summary] Text from the optional model call.
- * @returns {string} The Markdown of report.md.
+ * @param {{ details?: boolean }} [options] details false leaves out the per-fix part (for the model's input).
+ * @returns {string} The Markdown of report.md: what needs the reader first, then each fix, then the night's figures.
  */
-export function renderReport(data, summary = null) {
+export function renderReport(data, summary = null, { details = true } = {}) {
   const sections = [
     [`# Morning report: job ${data.job.id}`],
+    glanceSection(data),
+    needsHumanSection(data),
+    ...(details ? [fixesSection(data.fixes, formatIstStamp)] : []),
+    pullRequestSection(data),
     windowSection(data),
     tasksSection(data),
     issuesSection(data),
-    pullRequestSection(data),
-    needsHumanSection(data),
     recoverySection(data),
     outagesSection(data),
     unattendedSection(data),
@@ -522,6 +557,7 @@ export function renderEventsJsonl(events) {
  * @property {string|number} jobId
  * @property {string} runsDir
  * @property {(facts: string) => Promise<string|null>} [summarize] The optional model call. It gets the facts as text.
+ * @property {(prUrl: string) => Promise<string>} [fetchDiff] Reads the diff of a pull request, for "Fixes in detail".
  * @property {string[]} [secrets] Values to mask in everything written.
  * @property {(message: string, fields?: Record<string, any>) => void} [log]
  */
@@ -547,9 +583,10 @@ async function trySummarize(summarize, facts, log) {
  * @param {WriteOptions} options
  * @returns {Promise<{ dir: string, files: string[] }>}
  */
-export async function writeReport({ db, jobId, runsDir, summarize, secrets = [], log }) {
+export async function writeReport({ db, jobId, runsDir, summarize, fetchDiff, secrets = [], log }) {
   const data = await collectReport(db, jobId);
-  const facts = renderReport(data);
+  if (fetchDiff) data.fixes = await addDiffs(data.fixes, fetchDiff, log);
+  const facts = renderReport(data, null, { details: false });
   const summary = await trySummarize(summarize, redact(facts, secrets), log);
   const dir = path.join(runsDir, reportDirName(data.job));
   await mkdir(dir, { recursive: true });

@@ -255,5 +255,19 @@ export function createGithub({
     return JSON.parse(await gh(["api", `repos/${repo}${suffix}`]));
   }
 
-  return { listPrsByLabel, findPrByLabel, createDraftPr, markReady, closePr, assertOurFork, getRepoJson };
+  /**
+   * @param {string} repo
+   * @param {string} prUrl A pull request of that repo.
+   * @returns {Promise<string>} Its diff.
+   */
+  async function getPrDiff(repo, prUrl) {
+    assertRepoFormat(repo);
+    const number = PR_URL.exec(prUrl)?.[1];
+    if (!number || prUrl.trim() !== `https://github.com/${repo}/pull/${number}`) {
+      throw new RepoRefusedError(`Refusing ${prUrl}: not a pull request of ${repo}`);
+    }
+    return gh(["pr", "diff", number, "--repo", repo]);
+  }
+
+  return { listPrsByLabel, findPrByLabel, createDraftPr, markReady, closePr, assertOurFork, getRepoJson, getPrDiff };
 }

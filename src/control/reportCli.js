@@ -7,6 +7,7 @@ import { runReporterAgent } from "../agents/reporterAgent.js";
 import { sandboxFor } from "../sandbox/workspaceOnlyProvider.js";
 import { loadConfig } from "../shared/config.js";
 import { createPool } from "../shared/db.js";
+import { createGithub } from "../shared/github.js";
 import { redact } from "../shared/redact.js";
 import { createTirionSummarizer } from "./reportSummary.js";
 
@@ -66,6 +67,7 @@ function messageOf(error) {
  */
 async function runReport(config, { jobId, noModel, env, harnessDir, summarize }) {
   const pool = createPool(config.databaseUrl);
+  const github = createGithub({ token: config.github.token, env });
   try {
     const rootDir = path.resolve(harnessDir);
     const harness = await defineHarness({ name: "sharik-layla-reporter", rootDir, sandbox: sandboxFor(rootDir) }).start();
@@ -75,6 +77,7 @@ async function runReport(config, { jobId, noModel, env, harnessDir, summarize })
         jobId,
         runsDir: path.resolve(config.runsDir),
         summarize: noModel ? undefined : (summarize ?? createTirionSummarizer({ models: config.tirionModels, env })),
+        fetchDiff: (prUrl) => github.getPrDiff(config.github.targetRepo, prUrl),
         secrets: [config.sonar.token, config.github.token, config.databaseUrl]
       });
     } finally {

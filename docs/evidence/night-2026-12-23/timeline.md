@@ -1,0 +1,579 @@
+# Timeline: job 2
+
+- 2026-12-23 11:27:51Z | 2026-12-23 16:57:51 IST | job_start {"budgetUsd":"10.00","windowEnd":"2026-12-23T17:27:00.000Z","windowStart":"2026-12-23T11:27:00.000Z"}
+- 2026-12-23 11:28:03Z | 2026-12-23 16:58:03 IST | plan | control {"safe":37,"found":41,"tasks":27,"appended":0,"deferred":0,"inserted":{"tasks":{"known":0,"inserted":27},"issues":{"known":0,"inserted":37}},"alreadyPlanned":0,"unsafeByReason":{"rule_not_allowed":4}}
+- 2026-12-23 11:28:08Z | 2026-12-23 16:58:08 IST | worker_start | worker-b {"pid":82,"host":"f28ab184e1f5","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 11:28:08Z | 2026-12-23 16:58:08 IST | claim | worker-b task 1 ticket 1 {"step":null,"claims":1}
+- 2026-12-23 11:28:13Z | 2026-12-23 16:58:13 IST | worker_start | worker-a {"pid":119,"host":"d5d724c5ff01","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[{"next":["fix"],"phase":"after_superstep","runId":"task-1","status":"waiting","completed":["start","route…
+- 2026-12-23 11:28:13Z | 2026-12-23 16:58:13 IST | claim | worker-a task 2 ticket 2 {"step":null,"claims":1}
+- 2026-12-23 11:28:21Z | 2026-12-23 16:58:21 IST | tirion_run | worker-b task 1 ticket 1 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.012069,"exitCode":0,"timedOut":false,"tokensIn":101498,"tokensOut":585}
+- 2026-12-23 11:28:22Z | 2026-12-23 16:58:22 IST | pause | worker-b task 1 ticket 1 {"step":null,"retry":1,"reason":"network","delaySec":30}
+- 2026-12-23 11:28:36Z | 2026-12-23 16:58:36 IST | tirion_run | worker-a task 2 ticket 2 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.015379,"exitCode":0,"timedOut":false,"tokensIn":95841,"tokensOut":1077}
+- 2026-12-23 11:28:36Z | 2026-12-23 16:58:36 IST | pause | worker-a task 2 ticket 2 {"step":null,"retry":1,"reason":"network","delaySec":30}
+- 2026-12-23 11:29:08Z | 2026-12-23 16:59:08 IST | tirion_run | worker-b task 1 ticket 1 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.014525,"exitCode":0,"timedOut":false,"tokensIn":97210,"tokensOut":1653}
+- 2026-12-23 11:29:09Z | 2026-12-23 16:59:09 IST | pause | worker-b task 1 ticket 1 {"step":null,"retry":2,"reason":"network","delaySec":60}
+- 2026-12-23 11:29:17Z | 2026-12-23 16:59:17 IST | tirion_run | worker-a task 2 ticket 2 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010623,"exitCode":0,"timedOut":false,"tokensIn":71127,"tokensOut":913}
+- 2026-12-23 11:29:18Z | 2026-12-23 16:59:18 IST | pause | worker-a task 2 ticket 2 {"step":null,"retry":2,"reason":"network","delaySec":60}
+- 2026-12-23 11:30:29Z | 2026-12-23 17:00:29 IST | tirion_run | worker-b task 1 ticket 1 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.014842,"exitCode":0,"timedOut":false,"tokensIn":83478,"tokensOut":1336}
+- 2026-12-23 11:30:29Z | 2026-12-23 17:00:29 IST | pause | worker-b task 1 ticket 1 {"step":null,"retry":3,"reason":"network","delaySec":120}
+- 2026-12-23 11:30:38Z | 2026-12-23 17:00:38 IST | tirion_run | worker-a task 2 ticket 2 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.01157,"exitCode":0,"timedOut":false,"tokensIn":81810,"tokensOut":955}
+- 2026-12-23 11:30:39Z | 2026-12-23 17:00:39 IST | pause | worker-a task 2 ticket 2 {"step":null,"retry":3,"reason":"network","delaySec":120}
+- 2026-12-23 11:32:54Z | 2026-12-23 17:02:54 IST | tirion_run | worker-b task 1 ticket 1 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.014626,"exitCode":0,"timedOut":false,"tokensIn":99038,"tokensOut":1688}
+- 2026-12-23 11:32:55Z | 2026-12-23 17:02:55 IST | tirion_run | worker-a task 2 ticket 2 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.011238,"exitCode":0,"timedOut":false,"tokensIn":80622,"tokensOut":885}
+- 2026-12-23 11:32:55Z | 2026-12-23 17:02:55 IST | pause | worker-b task 1 ticket 1 {"step":null,"retry":4,"reason":"network","delaySec":240}
+- 2026-12-23 11:32:55Z | 2026-12-23 17:02:55 IST | pause | worker-a task 2 ticket 2 {"step":null,"retry":4,"reason":"network","delaySec":240}
+- 2026-12-23 11:37:08Z | 2026-12-23 17:07:08 IST | tirion_run | worker-a task 2 ticket 2 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010834,"exitCode":0,"timedOut":false,"tokensIn":80633,"tokensOut":700}
+- 2026-12-23 11:37:08Z | 2026-12-23 17:07:08 IST | pause | worker-a task 2 ticket 2 {"step":null,"retry":5,"reason":"network","delaySec":480}
+- 2026-12-23 11:37:12Z | 2026-12-23 17:07:12 IST | tirion_run | worker-b task 1 ticket 1 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.014187,"exitCode":0,"timedOut":false,"tokensIn":99365,"tokensOut":1439}
+- 2026-12-23 11:37:12Z | 2026-12-23 17:07:12 IST | pause | worker-b task 1 ticket 1 {"step":null,"retry":5,"reason":"network","delaySec":480}
+- 2026-12-23 11:45:26Z | 2026-12-23 17:15:26 IST | tirion_run | worker-b task 1 ticket 1 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.013619,"exitCode":0,"timedOut":false,"tokensIn":87152,"tokensOut":1676}
+- 2026-12-23 11:45:27Z | 2026-12-23 17:15:27 IST | tirion_run | worker-a task 2 ticket 2 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.012925,"exitCode":0,"timedOut":false,"tokensIn":83153,"tokensOut":1270}
+- 2026-12-23 11:45:28Z | 2026-12-23 17:15:28 IST | push | worker-b task 1 ticket 1 {"branch":"fix/task-1-t1","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 11:45:29Z | 2026-12-23 17:15:29 IST | push | worker-a task 2 ticket 2 {"branch":"fix/task-2-t2","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 11:45:30Z | 2026-12-23 17:15:30 IST | verify_step | worker-a task 2 ticket 2 {"step":"tests","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 11:45:30Z | 2026-12-23 17:15:30 IST | verify_step | worker-b task 1 ticket 1 {"step":"tests","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 11:46:33Z | 2026-12-23 17:16:33 IST | pause | worker-a task 2 ticket 2 {"step":"verifying","retry":1,"reason":"sonar_unavailable","delaySec":30}
+- 2026-12-23 11:46:36Z | 2026-12-23 17:16:36 IST | pause | worker-b task 1 ticket 1 {"step":"verifying","retry":1,"reason":"sonar_unavailable","delaySec":30}
+- 2026-12-23 11:47:04Z | 2026-12-23 17:17:04 IST | verify_step | worker-a task 2 ticket 2 {"step":"tests","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 11:47:04Z | 2026-12-23 17:17:04 IST | pause | worker-a task 2 ticket 2 {"step":"verifying","retry":2,"reason":"sonar_unavailable","delaySec":60}
+- 2026-12-23 11:47:07Z | 2026-12-23 17:17:07 IST | verify_step | worker-b task 1 ticket 1 {"step":"tests","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 11:47:08Z | 2026-12-23 17:17:08 IST | pause | worker-b task 1 ticket 1 {"step":"verifying","retry":2,"reason":"sonar_unavailable","delaySec":60}
+- 2026-12-23 11:48:05Z | 2026-12-23 17:18:05 IST | verify_step | worker-a task 2 ticket 2 {"step":"tests","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 11:48:05Z | 2026-12-23 17:18:05 IST | pause | worker-a task 2 ticket 2 {"step":"verifying","retry":3,"reason":"sonar_unavailable","delaySec":120}
+- 2026-12-23 11:48:10Z | 2026-12-23 17:18:10 IST | verify_step | worker-b task 1 ticket 1 {"step":"tests","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 11:48:11Z | 2026-12-23 17:18:11 IST | pause | worker-b task 1 ticket 1 {"step":"verifying","retry":3,"reason":"sonar_unavailable","delaySec":120}
+- 2026-12-23 11:50:05Z | 2026-12-23 17:20:05 IST | verify_step | worker-a task 2 ticket 2 {"step":"tests","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 11:50:06Z | 2026-12-23 17:20:06 IST | pause | worker-a task 2 ticket 2 {"step":"verifying","retry":4,"reason":"sonar_unavailable","delaySec":240}
+- 2026-12-23 11:50:13Z | 2026-12-23 17:20:13 IST | verify_step | worker-b task 1 ticket 1 {"step":"tests","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 11:50:14Z | 2026-12-23 17:20:14 IST | pause | worker-b task 1 ticket 1 {"step":"verifying","retry":4,"reason":"sonar_unavailable","delaySec":240}
+- 2026-12-23 11:54:06Z | 2026-12-23 17:24:06 IST | verify_step | worker-a task 2 ticket 2 {"step":"tests","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 11:54:07Z | 2026-12-23 17:24:07 IST | pause | worker-a task 2 ticket 2 {"step":"verifying","retry":5,"reason":"sonar_unavailable","delaySec":480}
+- 2026-12-23 11:54:16Z | 2026-12-23 17:24:16 IST | verify_step | worker-b task 1 ticket 1 {"step":"tests","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 11:54:17Z | 2026-12-23 17:24:17 IST | pause | worker-b task 1 ticket 1 {"step":"verifying","retry":5,"reason":"sonar_unavailable","delaySec":480}
+- 2026-12-23 12:00:06Z | 2026-12-23 17:30:06 IST | plan | control {"safe":37,"found":41,"tasks":0,"appended":0,"deferred":0,"inserted":{"tasks":{"known":0,"inserted":0},"issues":{"known":0,"inserted":0}},"alreadyPlanned":27,"unsafeByReason":{"rule_not_allowed":4}}
+- 2026-12-23 12:02:07Z | 2026-12-23 17:32:07 IST | verify_step | worker-a task 2 ticket 2 {"step":"tests","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 12:02:09Z | 2026-12-23 17:32:09 IST | pause | worker-a task 2 ticket 2 {"step":"verifying","retry":6,"reason":"sonar_unavailable","delaySec":900}
+- 2026-12-23 12:02:19Z | 2026-12-23 17:32:19 IST | verify_step | worker-b task 1 ticket 1 {"step":"tests","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 12:02:19Z | 2026-12-23 17:32:19 IST | pause | worker-b task 1 ticket 1 {"step":"verifying","retry":6,"reason":"sonar_unavailable","delaySec":900}
+- 2026-12-23 12:10:12Z | 2026-12-23 17:40:12 IST | worker_start | worker-a {"pid":58,"host":"95f622c88fec","pruned":["task-2-t2"],"tirion_ok":true,"vortex_ok":false,"omega_runs":[{"next":["verify"],"phase":"after_superstep","runId":"task-1","status":"waiting","completed":["…
+- 2026-12-23 12:10:12Z | 2026-12-23 17:40:12 IST | claim | worker-a task 3 ticket 3 {"step":null,"claims":1}
+- 2026-12-23 12:10:25Z | 2026-12-23 17:40:25 IST | worker_start | worker-b {"pid":40,"host":"9e13fef839f4","pruned":["task-1-t1"],"tirion_ok":true,"vortex_ok":false,"omega_runs":[{"next":["verify"],"phase":"after_superstep","runId":"task-1","status":"waiting","completed":["…
+- 2026-12-23 12:10:25Z | 2026-12-23 17:40:25 IST | standby | worker-b {"primary":"worker-a"}
+- 2026-12-23 12:10:51Z | 2026-12-23 17:40:51 IST | tirion_run | worker-a task 3 ticket 3 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.016329,"exitCode":0,"timedOut":false,"tokensIn":69737,"tokensOut":1005}
+- 2026-12-23 12:10:53Z | 2026-12-23 17:40:53 IST | push | worker-a task 3 ticket 3 {"branch":"fix/task-3-t3","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:10:54Z | 2026-12-23 17:40:54 IST | verify_step | worker-a task 3 ticket 3 {"step":"tests","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:11:58Z | 2026-12-23 17:41:58 IST | pause | worker-a task 3 ticket 3 {"step":"verifying","retry":1,"reason":"sonar_unavailable","delaySec":30}
+- 2026-12-23 12:12:28Z | 2026-12-23 17:42:28 IST | verify_step | worker-a task 3 ticket 3 {"step":"tests","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:12:30Z | 2026-12-23 17:42:30 IST | pause | worker-a task 3 ticket 3 {"step":"verifying","retry":2,"reason":"sonar_unavailable","delaySec":60}
+- 2026-12-23 12:13:31Z | 2026-12-23 17:43:31 IST | verify_step | worker-a task 3 ticket 3 {"step":"tests","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:13:31Z | 2026-12-23 17:43:31 IST | pause | worker-a task 3 ticket 3 {"step":"verifying","retry":3,"reason":"sonar_unavailable","delaySec":120}
+- 2026-12-23 12:15:31Z | 2026-12-23 17:45:31 IST | verify_step | worker-a task 3 ticket 3 {"step":"tests","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:15:32Z | 2026-12-23 17:45:32 IST | pause | worker-a task 3 ticket 3 {"step":"verifying","retry":4,"reason":"sonar_unavailable","delaySec":240}
+- 2026-12-23 12:19:32Z | 2026-12-23 17:49:32 IST | verify_step | worker-a task 3 ticket 3 {"step":"tests","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:19:33Z | 2026-12-23 17:49:33 IST | pause | worker-a task 3 ticket 3 {"step":"verifying","retry":5,"reason":"sonar_unavailable","delaySec":480}
+- 2026-12-23 12:20:44Z | 2026-12-23 17:50:44 IST | worker_start | worker-a {"pid":58,"host":"cb6054444933","pruned":["task-3-t3"],"tirion_ok":true,"vortex_ok":false,"omega_runs":[{"next":["verify"],"phase":"after_superstep","runId":"task-1","status":"waiting","completed":["…
+- 2026-12-23 12:20:44Z | 2026-12-23 17:50:44 IST | claim | worker-a task 1 ticket 4 {"step":"verifying","claims":2}
+- 2026-12-23 12:20:44Z | 2026-12-23 17:50:44 IST | takeover | worker-a task 1 ticket 4 {"fromStep":"verifying","previousBranch":"fix/task-1-t1"}
+- 2026-12-23 12:20:44Z | 2026-12-23 17:50:44 IST | workflow_resume | worker-a task 1 ticket 4 {"row":{"node":"verify","step":"verifying"},"next":["verify"],"phase":"after_superstep","runId":"task-1","completed":["start","route","fix"],"superstep":2}
+- 2026-12-23 12:20:46Z | 2026-12-23 17:50:46 IST | push | worker-a task 1 ticket 4 {"branch":"fix/task-1-t4","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c","reason":"takeover","previousBranch":"fix/task-1-t1"}
+- 2026-12-23 12:20:48Z | 2026-12-23 17:50:48 IST | verify_step | worker-a task 1 ticket 4 {"step":"tests","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 12:20:56Z | 2026-12-23 17:50:56 IST | worker_start | worker-b {"pid":38,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[{"next":["verify"],"phase":"after_superstep","runId":"task-1","status":"waiting","completed":["start","rou…
+- 2026-12-23 12:20:56Z | 2026-12-23 17:50:56 IST | standby | worker-b {"primary":"worker-a"}
+- 2026-12-23 12:22:18Z | 2026-12-23 17:52:18 IST | verify_step | worker-a task 1 ticket 4 {"step":"analysis","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 12:22:19Z | 2026-12-23 17:52:19 IST | verify_step | worker-a task 1 ticket 4 {"step":"gate","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 12:22:19Z | 2026-12-23 17:52:19 IST | verify_step | worker-a task 1 ticket 4 {"step":"issues_gone","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 12:22:20Z | 2026-12-23 17:52:20 IST | verify_step | worker-a task 1 ticket 4 {"step":"no_new_issues","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 12:22:20Z | 2026-12-23 17:52:20 IST | verify_result | worker-a task 1 ticket 4 {"commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c","result":"pass"}
+- 2026-12-23 12:22:20Z | 2026-12-23 17:52:20 IST | gate_pass | worker-a task 1 ticket 4 {"branch":"fix/task-1-t4","commit":"7ddd687bbf3cc6a339fad9d650f746c6b8b9f22c"}
+- 2026-12-23 12:22:22Z | 2026-12-23 17:52:22 IST | needs_human | worker-a task 1 ticket 4 {"error":"gh label create failed: HTTP 403: Resource not accessible by personal access token (https://api.github.com/repos/karthikm-ux/async/labels)","reason":"worker_error"}
+- 2026-12-23 12:22:22Z | 2026-12-23 17:52:22 IST | claim | worker-a task 2 ticket 5 {"step":"verifying","claims":2}
+- 2026-12-23 12:22:22Z | 2026-12-23 17:52:22 IST | takeover | worker-a task 2 ticket 5 {"fromStep":"verifying","previousBranch":"fix/task-2-t2"}
+- 2026-12-23 12:22:22Z | 2026-12-23 17:52:22 IST | workflow_resume | worker-a task 2 ticket 5 {"row":{"node":"verify","step":"verifying"},"next":["verify"],"phase":"after_superstep","runId":"task-2","completed":["start","route","fix"],"superstep":2}
+- 2026-12-23 12:22:25Z | 2026-12-23 17:52:25 IST | push | worker-a task 2 ticket 5 {"branch":"fix/task-2-t5","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0","reason":"takeover","previousBranch":"fix/task-2-t2"}
+- 2026-12-23 12:22:26Z | 2026-12-23 17:52:26 IST | verify_step | worker-a task 2 ticket 5 {"step":"tests","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 12:24:02Z | 2026-12-23 17:54:02 IST | verify_step | worker-a task 2 ticket 5 {"step":"analysis","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 12:24:02Z | 2026-12-23 17:54:02 IST | verify_step | worker-a task 2 ticket 5 {"step":"gate","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 12:24:03Z | 2026-12-23 17:54:03 IST | verify_step | worker-a task 2 ticket 5 {"step":"issues_gone","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 12:24:03Z | 2026-12-23 17:54:03 IST | verify_step | worker-a task 2 ticket 5 {"step":"no_new_issues","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 12:24:03Z | 2026-12-23 17:54:03 IST | verify_result | worker-a task 2 ticket 5 {"commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0","result":"pass"}
+- 2026-12-23 12:24:03Z | 2026-12-23 17:54:03 IST | gate_pass | worker-a task 2 ticket 5 {"branch":"fix/task-2-t5","commit":"80c0b5872d5eedfb37b67c2e529f2d5f496c6bd0"}
+- 2026-12-23 12:24:04Z | 2026-12-23 17:54:04 IST | needs_human | worker-a task 2 ticket 5 {"error":"gh label create failed: HTTP 403: Resource not accessible by personal access token (https://api.github.com/repos/karthikm-ux/async/labels)","reason":"worker_error"}
+- 2026-12-23 12:24:04Z | 2026-12-23 17:54:04 IST | claim | worker-a task 3 ticket 6 {"step":"verifying","claims":2}
+- 2026-12-23 12:24:04Z | 2026-12-23 17:54:04 IST | takeover | worker-a task 3 ticket 6 {"fromStep":"verifying","previousBranch":"fix/task-3-t3"}
+- 2026-12-23 12:24:04Z | 2026-12-23 17:54:04 IST | workflow_resume | worker-a task 3 ticket 6 {"row":{"node":"verify","step":"verifying"},"next":["verify"],"phase":"after_superstep","runId":"task-3","completed":["start","route","fix"],"superstep":2}
+- 2026-12-23 12:24:07Z | 2026-12-23 17:54:07 IST | push | worker-a task 3 ticket 6 {"branch":"fix/task-3-t6","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849","reason":"takeover","previousBranch":"fix/task-3-t3"}
+- 2026-12-23 12:24:08Z | 2026-12-23 17:54:08 IST | verify_step | worker-a task 3 ticket 6 {"step":"tests","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:25:36Z | 2026-12-23 17:55:36 IST | verify_step | worker-a task 3 ticket 6 {"step":"analysis","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:25:36Z | 2026-12-23 17:55:36 IST | verify_step | worker-a task 3 ticket 6 {"step":"gate","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:25:37Z | 2026-12-23 17:55:37 IST | verify_step | worker-a task 3 ticket 6 {"step":"issues_gone","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:25:37Z | 2026-12-23 17:55:37 IST | verify_step | worker-a task 3 ticket 6 {"step":"no_new_issues","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:25:37Z | 2026-12-23 17:55:37 IST | verify_result | worker-a task 3 ticket 6 {"commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849","result":"pass"}
+- 2026-12-23 12:25:37Z | 2026-12-23 17:55:37 IST | gate_pass | worker-a task 3 ticket 6 {"branch":"fix/task-3-t6","commit":"e67e6b9d13e9cecaf712a6fbc7ee0042cd6b0849"}
+- 2026-12-23 12:25:40Z | 2026-12-23 17:55:40 IST | needs_human | worker-a task 3 ticket 6 {"error":"gh pr create failed: pull request create failed: GraphQL: Resource not accessible by personal access token (createPullRequest)","reason":"worker_error"}
+- 2026-12-23 12:25:40Z | 2026-12-23 17:55:40 IST | claim | worker-a task 4 ticket 7 {"step":null,"claims":1}
+- 2026-12-23 12:26:06Z | 2026-12-23 17:56:06 IST | tirion_run | worker-a task 4 ticket 7 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.011984,"exitCode":0,"timedOut":false,"tokensIn":84694,"tokensOut":1014}
+- 2026-12-23 12:26:08Z | 2026-12-23 17:56:08 IST | push | worker-a task 4 ticket 7 {"branch":"fix/task-4-t7","commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4"}
+- 2026-12-23 12:26:26Z | 2026-12-23 17:56:26 IST | verify_step | worker-a task 4 ticket 7 {"step":"tests","commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4"}
+- 2026-12-23 12:27:40Z | 2026-12-23 17:57:40 IST | verify_step | worker-a task 4 ticket 7 {"step":"analysis","commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4"}
+- 2026-12-23 12:27:40Z | 2026-12-23 17:57:40 IST | verify_step | worker-a task 4 ticket 7 {"step":"gate","commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4"}
+- 2026-12-23 12:27:41Z | 2026-12-23 17:57:41 IST | verify_step | worker-a task 4 ticket 7 {"step":"issues_gone","commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4"}
+- 2026-12-23 12:27:41Z | 2026-12-23 17:57:41 IST | verify_step | worker-a task 4 ticket 7 {"step":"no_new_issues","commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4"}
+- 2026-12-23 12:27:41Z | 2026-12-23 17:57:41 IST | verify_result | worker-a task 4 ticket 7 {"commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4","result":"pass"}
+- 2026-12-23 12:27:41Z | 2026-12-23 17:57:41 IST | gate_pass | worker-a task 4 ticket 7 {"branch":"fix/task-4-t7","commit":"6bbb6cd96e7e90a94ded9944b7d594007927e1e4"}
+- 2026-12-23 12:27:44Z | 2026-12-23 17:57:44 IST | needs_human | worker-a task 4 ticket 7 {"error":"gh pr create failed: pull request create failed: GraphQL: Resource not accessible by personal access token (createPullRequest)","reason":"worker_error"}
+- 2026-12-23 12:27:44Z | 2026-12-23 17:57:44 IST | claim | worker-a task 5 ticket 8 {"step":null,"claims":1}
+- 2026-12-23 12:27:56Z | 2026-12-23 17:57:56 IST | tirion_run | worker-a task 5 ticket 8 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010722,"exitCode":0,"timedOut":false,"tokensIn":91406,"tokensOut":324}
+- 2026-12-23 12:27:58Z | 2026-12-23 17:57:58 IST | push | worker-a task 5 ticket 8 {"branch":"fix/task-5-t8","commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec"}
+- 2026-12-23 12:28:15Z | 2026-12-23 17:58:15 IST | verify_step | worker-a task 5 ticket 8 {"step":"tests","commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec"}
+- 2026-12-23 12:29:42Z | 2026-12-23 17:59:42 IST | verify_step | worker-a task 5 ticket 8 {"step":"analysis","commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec"}
+- 2026-12-23 12:29:43Z | 2026-12-23 17:59:43 IST | verify_step | worker-a task 5 ticket 8 {"step":"gate","commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec"}
+- 2026-12-23 12:29:43Z | 2026-12-23 17:59:43 IST | verify_step | worker-a task 5 ticket 8 {"step":"issues_gone","commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec"}
+- 2026-12-23 12:29:44Z | 2026-12-23 17:59:44 IST | verify_step | worker-a task 5 ticket 8 {"step":"no_new_issues","commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec"}
+- 2026-12-23 12:29:44Z | 2026-12-23 17:59:44 IST | verify_result | worker-a task 5 ticket 8 {"commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec","result":"pass"}
+- 2026-12-23 12:29:44Z | 2026-12-23 17:59:44 IST | gate_pass | worker-a task 5 ticket 8 {"branch":"fix/task-5-t8","commit":"1804a84506668a1bda05e9994fcce10dbd5a70ec"}
+- 2026-12-23 12:29:50Z | 2026-12-23 17:59:50 IST | needs_human | worker-a task 5 ticket 8 {"error":"gh pr create failed: pull request create failed: GraphQL: Resource not accessible by personal access token (createPullRequest)","reason":"worker_error"}
+- 2026-12-23 12:29:50Z | 2026-12-23 17:59:50 IST | claim | worker-a task 1 ticket 9 {"step":"pr_open","claims":3}
+- 2026-12-23 12:29:50Z | 2026-12-23 17:59:50 IST | takeover | worker-a task 1 ticket 9 {"fromStep":"pr_open","previousBranch":"fix/task-1-t4"}
+- 2026-12-23 12:29:50Z | 2026-12-23 17:59:50 IST | checkpoint_mismatch | worker-a task 1 ticket 9 {"row":{"node":"open_pr","step":"pr_open"},"runId":"task-1","action":"the tasks row wins: the checkpoint is dropped and the run starts again from the row","checkpoint":{"next":[],"phase":"finished","…
+- 2026-12-23 12:30:47Z | 2026-12-23 18:00:47 IST | needs_human | worker-a task 1 ticket 9 {"error":"gh pr create failed: pull request create failed: GraphQL: Resource not accessible by personal access token (createPullRequest)","reason":"worker_error"}
+- 2026-12-23 12:30:47Z | 2026-12-23 18:00:47 IST | claim | worker-a task 2 ticket 10 {"step":"pr_open","claims":3}
+- 2026-12-23 12:30:47Z | 2026-12-23 18:00:47 IST | takeover | worker-a task 2 ticket 10 {"fromStep":"pr_open","previousBranch":"fix/task-2-t5"}
+- 2026-12-23 12:30:47Z | 2026-12-23 18:00:47 IST | checkpoint_mismatch | worker-a task 2 ticket 10 {"row":{"node":"open_pr","step":"pr_open"},"runId":"task-2","action":"the tasks row wins: the checkpoint is dropped and the run starts again from the row","checkpoint":{"next":[],"phase":"finished","…
+- 2026-12-23 12:31:47Z | 2026-12-23 18:01:47 IST | needs_human | worker-a task 2 ticket 10 {"error":"gh pr create failed: pull request create failed: GraphQL: Resource not accessible by personal access token (createPullRequest)","reason":"worker_error"}
+- 2026-12-23 12:31:47Z | 2026-12-23 18:01:47 IST | claim | worker-a task 3 ticket 11 {"step":"pr_open","claims":3}
+- 2026-12-23 12:31:47Z | 2026-12-23 18:01:47 IST | takeover | worker-a task 3 ticket 11 {"fromStep":"pr_open","previousBranch":"fix/task-3-t6"}
+- 2026-12-23 12:31:47Z | 2026-12-23 18:01:47 IST | checkpoint_mismatch | worker-a task 3 ticket 11 {"row":{"node":"open_pr","step":"pr_open"},"runId":"task-3","action":"the tasks row wins: the checkpoint is dropped and the run starts again from the row","checkpoint":{"next":[],"phase":"finished","…
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | pr | worker-a task 3 ticket 11 {"url":"https://github.com/karthikm-ux/async/pull/1","closed":[],"number":1,"result":"opened"}
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | claim | worker-a task 1 ticket 12 {"step":"pr_open","claims":4}
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | crash_loop | worker-a task 1 ticket 12 {"claims":4}
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | claim | worker-a task 2 ticket 13 {"step":"pr_open","claims":4}
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | crash_loop | worker-a task 2 ticket 13 {"claims":4}
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | claim | worker-a task 4 ticket 14 {"step":"pr_open","claims":2}
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | takeover | worker-a task 4 ticket 14 {"fromStep":"pr_open","previousBranch":"fix/task-4-t7"}
+- 2026-12-23 12:32:51Z | 2026-12-23 18:02:51 IST | checkpoint_mismatch | worker-a task 4 ticket 14 {"row":{"node":"open_pr","step":"pr_open"},"runId":"task-4","action":"the tasks row wins: the checkpoint is dropped and the run starts again from the row","checkpoint":{"next":[],"phase":"finished","…
+- 2026-12-23 12:33:53Z | 2026-12-23 18:03:53 IST | pr | worker-a task 4 ticket 14 {"url":"https://github.com/karthikm-ux/async/pull/2","closed":[],"number":2,"result":"opened"}
+- 2026-12-23 12:33:53Z | 2026-12-23 18:03:53 IST | claim | worker-a task 5 ticket 15 {"step":"pr_open","claims":2}
+- 2026-12-23 12:33:53Z | 2026-12-23 18:03:53 IST | takeover | worker-a task 5 ticket 15 {"fromStep":"pr_open","previousBranch":"fix/task-5-t8"}
+- 2026-12-23 12:33:53Z | 2026-12-23 18:03:53 IST | checkpoint_mismatch | worker-a task 5 ticket 15 {"row":{"node":"open_pr","step":"pr_open"},"runId":"task-5","action":"the tasks row wins: the checkpoint is dropped and the run starts again from the row","checkpoint":{"next":[],"phase":"finished","…
+- 2026-12-23 12:34:52Z | 2026-12-23 18:04:52 IST | pr | worker-a task 5 ticket 15 {"url":"https://github.com/karthikm-ux/async/pull/3","closed":[],"number":3,"result":"opened"}
+- 2026-12-23 12:34:52Z | 2026-12-23 18:04:52 IST | claim | worker-a task 6 ticket 16 {"step":null,"claims":1}
+- 2026-12-23 12:35:06Z | 2026-12-23 18:05:06 IST | tirion_run | worker-a task 6 ticket 16 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.0118,"exitCode":0,"timedOut":false,"tokensIn":72086,"tokensOut":1357}
+- 2026-12-23 12:35:08Z | 2026-12-23 18:05:08 IST | push | worker-a task 6 ticket 16 {"branch":"fix/task-6-t16","commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec"}
+- 2026-12-23 12:35:10Z | 2026-12-23 18:05:10 IST | verify_step | worker-a task 6 ticket 16 {"step":"tests","commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec"}
+- 2026-12-23 12:36:47Z | 2026-12-23 18:06:47 IST | verify_step | worker-a task 6 ticket 16 {"step":"analysis","commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec"}
+- 2026-12-23 12:36:47Z | 2026-12-23 18:06:47 IST | verify_step | worker-a task 6 ticket 16 {"step":"gate","commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec"}
+- 2026-12-23 12:36:48Z | 2026-12-23 18:06:48 IST | verify_step | worker-a task 6 ticket 16 {"step":"issues_gone","commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec"}
+- 2026-12-23 12:36:48Z | 2026-12-23 18:06:48 IST | verify_step | worker-a task 6 ticket 16 {"step":"no_new_issues","commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec"}
+- 2026-12-23 12:36:48Z | 2026-12-23 18:06:48 IST | verify_result | worker-a task 6 ticket 16 {"commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec","result":"pass"}
+- 2026-12-23 12:36:48Z | 2026-12-23 18:06:48 IST | gate_pass | worker-a task 6 ticket 16 {"branch":"fix/task-6-t16","commit":"b38e16e11c8403a2be49a1f376ef7b91a1afbfec"}
+- 2026-12-23 12:36:56Z | 2026-12-23 18:06:56 IST | pr | worker-a task 6 ticket 16 {"url":"https://github.com/karthikm-ux/async/pull/4","closed":[],"number":4,"result":"opened"}
+- 2026-12-23 12:36:56Z | 2026-12-23 18:06:56 IST | claim | worker-a task 1 ticket 17 {"step":"pr_open","claims":2}
+- 2026-12-23 12:36:56Z | 2026-12-23 18:06:56 IST | takeover | worker-a task 1 ticket 17 {"fromStep":"pr_open","previousBranch":"fix/task-1-t4"}
+- 2026-12-23 12:36:56Z | 2026-12-23 18:06:56 IST | checkpoint_mismatch | worker-a task 1 ticket 17 {"row":{"node":"open_pr","step":"pr_open"},"runId":"task-1","action":"the tasks row wins: the checkpoint is dropped and the run starts again from the row","checkpoint":{"next":[],"phase":"finished","…
+- 2026-12-23 12:37:55Z | 2026-12-23 18:07:55 IST | pr | worker-a task 1 ticket 17 {"url":"https://github.com/karthikm-ux/async/pull/5","closed":[],"number":5,"result":"opened"}
+- 2026-12-23 12:37:55Z | 2026-12-23 18:07:55 IST | claim | worker-a task 2 ticket 18 {"step":"pr_open","claims":2}
+- 2026-12-23 12:37:55Z | 2026-12-23 18:07:55 IST | takeover | worker-a task 2 ticket 18 {"fromStep":"pr_open","previousBranch":"fix/task-2-t5"}
+- 2026-12-23 12:37:55Z | 2026-12-23 18:07:55 IST | checkpoint_mismatch | worker-a task 2 ticket 18 {"row":{"node":"open_pr","step":"pr_open"},"runId":"task-2","action":"the tasks row wins: the checkpoint is dropped and the run starts again from the row","checkpoint":{"next":[],"phase":"finished","…
+- 2026-12-23 12:38:55Z | 2026-12-23 18:08:55 IST | pr | worker-a task 2 ticket 18 {"url":"https://github.com/karthikm-ux/async/pull/6","closed":[],"number":6,"result":"opened"}
+- 2026-12-23 12:38:55Z | 2026-12-23 18:08:55 IST | claim | worker-a task 7 ticket 19 {"step":null,"claims":1}
+- 2026-12-23 12:39:27Z | 2026-12-23 18:09:27 IST | tirion_run | worker-a task 7 ticket 19 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010781,"exitCode":0,"timedOut":false,"tokensIn":69487,"tokensOut":1036}
+- 2026-12-23 12:39:29Z | 2026-12-23 18:09:29 IST | push | worker-a task 7 ticket 19 {"branch":"fix/task-7-t19","commit":"cbaf67d16fc60af4894d2761c112b1a829825378"}
+- 2026-12-23 12:39:47Z | 2026-12-23 18:09:47 IST | verify_step | worker-a task 7 ticket 19 {"step":"tests","commit":"cbaf67d16fc60af4894d2761c112b1a829825378"}
+- 2026-12-23 12:41:21Z | 2026-12-23 18:11:21 IST | verify_step | worker-a task 7 ticket 19 {"step":"analysis","commit":"cbaf67d16fc60af4894d2761c112b1a829825378"}
+- 2026-12-23 12:41:22Z | 2026-12-23 18:11:22 IST | verify_step | worker-a task 7 ticket 19 {"step":"gate","commit":"cbaf67d16fc60af4894d2761c112b1a829825378"}
+- 2026-12-23 12:41:22Z | 2026-12-23 18:11:22 IST | verify_step | worker-a task 7 ticket 19 {"step":"issues_gone","commit":"cbaf67d16fc60af4894d2761c112b1a829825378"}
+- 2026-12-23 12:41:23Z | 2026-12-23 18:11:23 IST | verify_step | worker-a task 7 ticket 19 {"step":"no_new_issues","commit":"cbaf67d16fc60af4894d2761c112b1a829825378"}
+- 2026-12-23 12:41:23Z | 2026-12-23 18:11:23 IST | verify_result | worker-a task 7 ticket 19 {"commit":"cbaf67d16fc60af4894d2761c112b1a829825378","result":"pass"}
+- 2026-12-23 12:41:23Z | 2026-12-23 18:11:23 IST | gate_pass | worker-a task 7 ticket 19 {"branch":"fix/task-7-t19","commit":"cbaf67d16fc60af4894d2761c112b1a829825378"}
+- 2026-12-23 12:41:30Z | 2026-12-23 18:11:30 IST | pr | worker-a task 7 ticket 19 {"url":"https://github.com/karthikm-ux/async/pull/7","closed":[],"number":7,"result":"opened"}
+- 2026-12-23 12:41:30Z | 2026-12-23 18:11:30 IST | claim | worker-a task 8 ticket 20 {"step":null,"claims":1}
+- 2026-12-23 12:41:41Z | 2026-12-23 18:11:41 IST | tirion_run | worker-a task 8 ticket 20 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.009315,"exitCode":0,"timedOut":false,"tokensIn":57404,"tokensOut":847}
+- 2026-12-23 12:41:43Z | 2026-12-23 18:11:43 IST | push | worker-a task 8 ticket 20 {"branch":"fix/task-8-t20","commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3"}
+- 2026-12-23 12:41:45Z | 2026-12-23 18:11:45 IST | verify_step | worker-a task 8 ticket 20 {"step":"tests","commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3"}
+- 2026-12-23 12:43:19Z | 2026-12-23 18:13:19 IST | verify_step | worker-a task 8 ticket 20 {"step":"analysis","commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3"}
+- 2026-12-23 12:43:20Z | 2026-12-23 18:13:20 IST | verify_step | worker-a task 8 ticket 20 {"step":"gate","commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3"}
+- 2026-12-23 12:43:20Z | 2026-12-23 18:13:20 IST | verify_step | worker-a task 8 ticket 20 {"step":"issues_gone","commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3"}
+- 2026-12-23 12:43:21Z | 2026-12-23 18:13:21 IST | verify_step | worker-a task 8 ticket 20 {"step":"no_new_issues","commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3"}
+- 2026-12-23 12:43:21Z | 2026-12-23 18:13:21 IST | verify_result | worker-a task 8 ticket 20 {"commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3","result":"pass"}
+- 2026-12-23 12:43:21Z | 2026-12-23 18:13:21 IST | gate_pass | worker-a task 8 ticket 20 {"branch":"fix/task-8-t20","commit":"3f5e6469843de774ed50e5e82d35f5c2eaa45fc3"}
+- 2026-12-23 12:43:27Z | 2026-12-23 18:13:27 IST | pr | worker-a task 8 ticket 20 {"url":"https://github.com/karthikm-ux/async/pull/8","closed":[],"number":8,"result":"opened"}
+- 2026-12-23 12:43:27Z | 2026-12-23 18:13:27 IST | claim | worker-a task 9 ticket 21 {"step":null,"claims":1}
+- 2026-12-23 12:43:38Z | 2026-12-23 18:13:38 IST | tirion_run | worker-a task 9 ticket 21 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.009575,"exitCode":0,"timedOut":false,"tokensIn":77965,"tokensOut":291}
+- 2026-12-23 12:43:41Z | 2026-12-23 18:13:41 IST | push | worker-a task 9 ticket 21 {"branch":"fix/task-9-t21","commit":"f6761085466ae2a97106c245fbaa14e679bfe953"}
+- 2026-12-23 12:43:42Z | 2026-12-23 18:13:42 IST | verify_step | worker-a task 9 ticket 21 {"step":"tests","commit":"f6761085466ae2a97106c245fbaa14e679bfe953"}
+- 2026-12-23 12:45:31Z | 2026-12-23 18:15:31 IST | verify_step | worker-a task 9 ticket 21 {"step":"analysis","commit":"f6761085466ae2a97106c245fbaa14e679bfe953"}
+- 2026-12-23 12:45:32Z | 2026-12-23 18:15:32 IST | verify_step | worker-a task 9 ticket 21 {"step":"gate","commit":"f6761085466ae2a97106c245fbaa14e679bfe953"}
+- 2026-12-23 12:45:32Z | 2026-12-23 18:15:32 IST | verify_step | worker-a task 9 ticket 21 {"step":"issues_gone","commit":"f6761085466ae2a97106c245fbaa14e679bfe953"}
+- 2026-12-23 12:45:33Z | 2026-12-23 18:15:33 IST | verify_step | worker-a task 9 ticket 21 {"step":"no_new_issues","commit":"f6761085466ae2a97106c245fbaa14e679bfe953"}
+- 2026-12-23 12:45:33Z | 2026-12-23 18:15:33 IST | verify_result | worker-a task 9 ticket 21 {"commit":"f6761085466ae2a97106c245fbaa14e679bfe953","result":"pass"}
+- 2026-12-23 12:45:33Z | 2026-12-23 18:15:33 IST | gate_pass | worker-a task 9 ticket 21 {"branch":"fix/task-9-t21","commit":"f6761085466ae2a97106c245fbaa14e679bfe953"}
+- 2026-12-23 12:45:39Z | 2026-12-23 18:15:39 IST | pr | worker-a task 9 ticket 21 {"url":"https://github.com/karthikm-ux/async/pull/9","closed":[],"number":9,"result":"opened"}
+- 2026-12-23 12:45:39Z | 2026-12-23 18:15:39 IST | claim | worker-a task 10 ticket 22 {"step":null,"claims":1}
+- 2026-12-23 12:45:53Z | 2026-12-23 18:15:53 IST | tirion_run | worker-a task 10 ticket 22 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010534,"exitCode":0,"timedOut":false,"tokensIn":69836,"tokensOut":924}
+- 2026-12-23 12:45:56Z | 2026-12-23 18:15:56 IST | push | worker-a task 10 ticket 22 {"branch":"fix/task-10-t22","commit":"10ae8383a570144a00cfcdd3da8425f54bf76362"}
+- 2026-12-23 12:45:57Z | 2026-12-23 18:15:57 IST | verify_step | worker-a task 10 ticket 22 {"step":"tests","commit":"10ae8383a570144a00cfcdd3da8425f54bf76362"}
+- 2026-12-23 12:47:34Z | 2026-12-23 18:17:34 IST | verify_step | worker-a task 10 ticket 22 {"step":"analysis","commit":"10ae8383a570144a00cfcdd3da8425f54bf76362"}
+- 2026-12-23 12:47:35Z | 2026-12-23 18:17:35 IST | verify_step | worker-a task 10 ticket 22 {"step":"gate","commit":"10ae8383a570144a00cfcdd3da8425f54bf76362"}
+- 2026-12-23 12:47:35Z | 2026-12-23 18:17:35 IST | verify_step | worker-a task 10 ticket 22 {"step":"issues_gone","commit":"10ae8383a570144a00cfcdd3da8425f54bf76362"}
+- 2026-12-23 12:47:36Z | 2026-12-23 18:17:36 IST | verify_step | worker-a task 10 ticket 22 {"step":"no_new_issues","commit":"10ae8383a570144a00cfcdd3da8425f54bf76362"}
+- 2026-12-23 12:47:36Z | 2026-12-23 18:17:36 IST | verify_result | worker-a task 10 ticket 22 {"commit":"10ae8383a570144a00cfcdd3da8425f54bf76362","result":"pass"}
+- 2026-12-23 12:47:36Z | 2026-12-23 18:17:36 IST | gate_pass | worker-a task 10 ticket 22 {"branch":"fix/task-10-t22","commit":"10ae8383a570144a00cfcdd3da8425f54bf76362"}
+- 2026-12-23 12:47:42Z | 2026-12-23 18:17:42 IST | pr | worker-a task 10 ticket 22 {"url":"https://github.com/karthikm-ux/async/pull/10","closed":[],"number":10,"result":"opened"}
+- 2026-12-23 12:47:42Z | 2026-12-23 18:17:42 IST | claim | worker-a task 11 ticket 23 {"step":null,"claims":1}
+- 2026-12-23 12:48:04Z | 2026-12-23 18:18:04 IST | tirion_run | worker-a task 11 ticket 23 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010173,"exitCode":0,"timedOut":false,"tokensIn":67473,"tokensOut":860}
+- 2026-12-23 12:48:06Z | 2026-12-23 18:18:06 IST | push | worker-a task 11 ticket 23 {"branch":"fix/task-11-t23","commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc"}
+- 2026-12-23 12:48:08Z | 2026-12-23 18:18:08 IST | verify_step | worker-a task 11 ticket 23 {"step":"tests","commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc"}
+- 2026-12-23 12:49:40Z | 2026-12-23 18:19:40 IST | verify_step | worker-a task 11 ticket 23 {"step":"analysis","commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc"}
+- 2026-12-23 12:49:41Z | 2026-12-23 18:19:41 IST | verify_step | worker-a task 11 ticket 23 {"step":"gate","commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc"}
+- 2026-12-23 12:49:41Z | 2026-12-23 18:19:41 IST | verify_step | worker-a task 11 ticket 23 {"step":"issues_gone","commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc"}
+- 2026-12-23 12:49:42Z | 2026-12-23 18:19:42 IST | verify_step | worker-a task 11 ticket 23 {"step":"no_new_issues","commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc"}
+- 2026-12-23 12:49:42Z | 2026-12-23 18:19:42 IST | verify_result | worker-a task 11 ticket 23 {"commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc","result":"pass"}
+- 2026-12-23 12:49:42Z | 2026-12-23 18:19:42 IST | gate_pass | worker-a task 11 ticket 23 {"branch":"fix/task-11-t23","commit":"dd2a3c7042acf65f579e5a760be4a4bcc4e5ebfc"}
+- 2026-12-23 12:49:48Z | 2026-12-23 18:19:48 IST | pr | worker-a task 11 ticket 23 {"url":"https://github.com/karthikm-ux/async/pull/11","closed":[],"number":11,"result":"opened"}
+- 2026-12-23 12:49:48Z | 2026-12-23 18:19:48 IST | claim | worker-a task 12 ticket 24 {"step":null,"claims":1}
+- 2026-12-23 12:50:13Z | 2026-12-23 18:20:13 IST | tirion_run | worker-a task 12 ticket 24 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.016583,"exitCode":0,"timedOut":false,"tokensIn":66554,"tokensOut":604}
+- 2026-12-23 12:50:15Z | 2026-12-23 18:20:15 IST | push | worker-a task 12 ticket 24 {"branch":"fix/task-12-t24","commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8"}
+- 2026-12-23 12:50:16Z | 2026-12-23 18:20:16 IST | verify_step | worker-a task 12 ticket 24 {"step":"tests","commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8"}
+- 2026-12-23 12:51:46Z | 2026-12-23 18:21:46 IST | verify_step | worker-a task 12 ticket 24 {"step":"analysis","commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8"}
+- 2026-12-23 12:51:46Z | 2026-12-23 18:21:46 IST | verify_step | worker-a task 12 ticket 24 {"step":"gate","commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8"}
+- 2026-12-23 12:51:47Z | 2026-12-23 18:21:47 IST | verify_step | worker-a task 12 ticket 24 {"step":"issues_gone","commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8"}
+- 2026-12-23 12:51:48Z | 2026-12-23 18:21:48 IST | verify_step | worker-a task 12 ticket 24 {"step":"no_new_issues","commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8"}
+- 2026-12-23 12:51:48Z | 2026-12-23 18:21:48 IST | verify_result | worker-a task 12 ticket 24 {"commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8","result":"pass"}
+- 2026-12-23 12:51:48Z | 2026-12-23 18:21:48 IST | gate_pass | worker-a task 12 ticket 24 {"branch":"fix/task-12-t24","commit":"778ce8546a77b13136f10ec17a744dc4f441e4e8"}
+- 2026-12-23 12:51:54Z | 2026-12-23 18:21:54 IST | pr | worker-a task 12 ticket 24 {"url":"https://github.com/karthikm-ux/async/pull/12","closed":[],"number":12,"result":"opened"}
+- 2026-12-23 12:51:54Z | 2026-12-23 18:21:54 IST | claim | worker-a task 13 ticket 25 {"step":null,"claims":1}
+- 2026-12-23 12:52:46Z | 2026-12-23 18:22:46 IST | tirion_run | worker-a task 13 ticket 25 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.014332,"exitCode":0,"timedOut":false,"tokensIn":81496,"tokensOut":985}
+- 2026-12-23 12:52:48Z | 2026-12-23 18:22:48 IST | push | worker-a task 13 ticket 25 {"branch":"fix/task-13-t25","commit":"b3feefd241b66418e2534d31ceffc5abd02658a1"}
+- 2026-12-23 12:53:06Z | 2026-12-23 18:23:06 IST | verify_step | worker-a task 13 ticket 25 {"step":"tests","commit":"b3feefd241b66418e2534d31ceffc5abd02658a1"}
+- 2026-12-23 12:54:17Z | 2026-12-23 18:24:17 IST | verify_step | worker-a task 13 ticket 25 {"step":"analysis","commit":"b3feefd241b66418e2534d31ceffc5abd02658a1"}
+- 2026-12-23 12:54:18Z | 2026-12-23 18:24:18 IST | verify_step | worker-a task 13 ticket 25 {"step":"gate","commit":"b3feefd241b66418e2534d31ceffc5abd02658a1"}
+- 2026-12-23 12:54:18Z | 2026-12-23 18:24:18 IST | verify_step | worker-a task 13 ticket 25 {"step":"issues_gone","commit":"b3feefd241b66418e2534d31ceffc5abd02658a1"}
+- 2026-12-23 12:54:19Z | 2026-12-23 18:24:19 IST | verify_step | worker-a task 13 ticket 25 {"step":"no_new_issues","commit":"b3feefd241b66418e2534d31ceffc5abd02658a1"}
+- 2026-12-23 12:54:19Z | 2026-12-23 18:24:19 IST | verify_result | worker-a task 13 ticket 25 {"commit":"b3feefd241b66418e2534d31ceffc5abd02658a1","result":"pass"}
+- 2026-12-23 12:54:19Z | 2026-12-23 18:24:19 IST | gate_pass | worker-a task 13 ticket 25 {"branch":"fix/task-13-t25","commit":"b3feefd241b66418e2534d31ceffc5abd02658a1"}
+- 2026-12-23 12:54:26Z | 2026-12-23 18:24:26 IST | pr | worker-a task 13 ticket 25 {"url":"https://github.com/karthikm-ux/async/pull/13","closed":[],"number":13,"result":"opened"}
+- 2026-12-23 12:54:26Z | 2026-12-23 18:24:26 IST | claim | worker-a task 14 ticket 26 {"step":null,"claims":1}
+- 2026-12-23 12:54:48Z | 2026-12-23 18:24:48 IST | tirion_run | worker-a task 14 ticket 26 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.015935,"exitCode":0,"timedOut":false,"tokensIn":68294,"tokensOut":1097}
+- 2026-12-23 12:54:50Z | 2026-12-23 18:24:50 IST | push | worker-a task 14 ticket 26 {"branch":"fix/task-14-t26","commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f"}
+- 2026-12-23 12:55:08Z | 2026-12-23 18:25:08 IST | verify_step | worker-a task 14 ticket 26 {"step":"tests","commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f"}
+- 2026-12-23 12:56:15Z | 2026-12-23 18:26:15 IST | verify_step | worker-a task 14 ticket 26 {"step":"analysis","commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f"}
+- 2026-12-23 12:56:15Z | 2026-12-23 18:26:15 IST | verify_step | worker-a task 14 ticket 26 {"step":"gate","commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f"}
+- 2026-12-23 12:56:16Z | 2026-12-23 18:26:16 IST | verify_step | worker-a task 14 ticket 26 {"step":"issues_gone","commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f"}
+- 2026-12-23 12:56:17Z | 2026-12-23 18:26:17 IST | verify_step | worker-a task 14 ticket 26 {"step":"no_new_issues","commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f"}
+- 2026-12-23 12:56:17Z | 2026-12-23 18:26:17 IST | verify_result | worker-a task 14 ticket 26 {"commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f","result":"pass"}
+- 2026-12-23 12:56:17Z | 2026-12-23 18:26:17 IST | gate_pass | worker-a task 14 ticket 26 {"branch":"fix/task-14-t26","commit":"7da4bff8b8bb12733eca96b355182f0707c76b3f"}
+- 2026-12-23 12:56:23Z | 2026-12-23 18:26:23 IST | pr | worker-a task 14 ticket 26 {"url":"https://github.com/karthikm-ux/async/pull/14","closed":[],"number":14,"result":"opened"}
+- 2026-12-23 12:56:23Z | 2026-12-23 18:26:23 IST | claim | worker-a task 15 ticket 27 {"step":null,"claims":1}
+- 2026-12-23 12:56:37Z | 2026-12-23 18:26:37 IST | tirion_run | worker-a task 15 ticket 27 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.012391,"exitCode":0,"timedOut":false,"tokensIn":83261,"tokensOut":1243}
+- 2026-12-23 12:56:39Z | 2026-12-23 18:26:39 IST | push | worker-a task 15 ticket 27 {"branch":"fix/task-15-t27","commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f"}
+- 2026-12-23 12:56:57Z | 2026-12-23 18:26:57 IST | verify_step | worker-a task 15 ticket 27 {"step":"tests","commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f"}
+- 2026-12-23 12:58:22Z | 2026-12-23 18:28:22 IST | verify_step | worker-a task 15 ticket 27 {"step":"analysis","commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f"}
+- 2026-12-23 12:58:23Z | 2026-12-23 18:28:23 IST | verify_step | worker-a task 15 ticket 27 {"step":"gate","commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f"}
+- 2026-12-23 12:58:23Z | 2026-12-23 18:28:23 IST | verify_step | worker-a task 15 ticket 27 {"step":"issues_gone","commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f"}
+- 2026-12-23 12:58:24Z | 2026-12-23 18:28:24 IST | verify_step | worker-a task 15 ticket 27 {"step":"no_new_issues","commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f"}
+- 2026-12-23 12:58:24Z | 2026-12-23 18:28:24 IST | verify_result | worker-a task 15 ticket 27 {"commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f","result":"pass"}
+- 2026-12-23 12:58:24Z | 2026-12-23 18:28:24 IST | gate_pass | worker-a task 15 ticket 27 {"branch":"fix/task-15-t27","commit":"409ad73b898c81e601cdc13a5077a3cb0b92854f"}
+- 2026-12-23 12:58:30Z | 2026-12-23 18:28:30 IST | pr | worker-a task 15 ticket 27 {"url":"https://github.com/karthikm-ux/async/pull/15","closed":[],"number":15,"result":"opened"}
+- 2026-12-23 12:58:31Z | 2026-12-23 18:28:31 IST | claim | worker-a task 16 ticket 28 {"step":null,"claims":1}
+- 2026-12-23 12:58:45Z | 2026-12-23 18:28:45 IST | tirion_run | worker-a task 16 ticket 28 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.012005,"exitCode":0,"timedOut":false,"tokensIn":81757,"tokensOut":1173}
+- 2026-12-23 12:58:47Z | 2026-12-23 18:28:47 IST | push | worker-a task 16 ticket 28 {"branch":"fix/task-16-t28","commit":"04f012489c123a43d985b416dde931aabd6d346b"}
+- 2026-12-23 12:59:05Z | 2026-12-23 18:29:05 IST | verify_step | worker-a task 16 ticket 28 {"step":"tests","commit":"04f012489c123a43d985b416dde931aabd6d346b"}
+- 2026-12-23 13:00:30Z | 2026-12-23 18:30:30 IST | plan | control {"safe":37,"found":41,"tasks":0,"appended":0,"deferred":0,"inserted":{"tasks":{"known":0,"inserted":0},"issues":{"known":0,"inserted":0}},"alreadyPlanned":27,"unsafeByReason":{"rule_not_allowed":4}}
+- 2026-12-23 13:00:34Z | 2026-12-23 18:30:34 IST | verify_step | worker-a task 16 ticket 28 {"step":"analysis","commit":"04f012489c123a43d985b416dde931aabd6d346b"}
+- 2026-12-23 13:00:35Z | 2026-12-23 18:30:35 IST | verify_step | worker-a task 16 ticket 28 {"step":"gate","commit":"04f012489c123a43d985b416dde931aabd6d346b"}
+- 2026-12-23 13:00:35Z | 2026-12-23 18:30:35 IST | verify_step | worker-a task 16 ticket 28 {"step":"issues_gone","commit":"04f012489c123a43d985b416dde931aabd6d346b"}
+- 2026-12-23 13:00:36Z | 2026-12-23 18:30:36 IST | verify_step | worker-a task 16 ticket 28 {"step":"no_new_issues","commit":"04f012489c123a43d985b416dde931aabd6d346b"}
+- 2026-12-23 13:00:36Z | 2026-12-23 18:30:36 IST | verify_result | worker-a task 16 ticket 28 {"commit":"04f012489c123a43d985b416dde931aabd6d346b","result":"pass"}
+- 2026-12-23 13:00:36Z | 2026-12-23 18:30:36 IST | gate_pass | worker-a task 16 ticket 28 {"branch":"fix/task-16-t28","commit":"04f012489c123a43d985b416dde931aabd6d346b"}
+- 2026-12-23 13:00:44Z | 2026-12-23 18:30:44 IST | pr | worker-a task 16 ticket 28 {"url":"https://github.com/karthikm-ux/async/pull/16","closed":[],"number":16,"result":"opened"}
+- 2026-12-23 13:00:44Z | 2026-12-23 18:30:44 IST | claim | worker-a task 17 ticket 29 {"step":null,"claims":1}
+- 2026-12-23 13:01:16Z | 2026-12-23 18:31:16 IST | tirion_run | worker-a task 17 ticket 29 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.014632,"exitCode":0,"timedOut":false,"tokensIn":81730,"tokensOut":1293}
+- 2026-12-23 13:01:18Z | 2026-12-23 18:31:18 IST | push | worker-a task 17 ticket 29 {"branch":"fix/task-17-t29","commit":"c46edbd0bb7812b956097ef581188d08878c9438"}
+- 2026-12-23 13:01:36Z | 2026-12-23 18:31:36 IST | verify_step | worker-a task 17 ticket 29 {"step":"tests","commit":"c46edbd0bb7812b956097ef581188d08878c9438"}
+- 2026-12-23 13:02:50Z | 2026-12-23 18:32:50 IST | verify_step | worker-a task 17 ticket 29 {"step":"analysis","commit":"c46edbd0bb7812b956097ef581188d08878c9438"}
+- 2026-12-23 13:02:51Z | 2026-12-23 18:32:51 IST | verify_step | worker-a task 17 ticket 29 {"step":"gate","commit":"c46edbd0bb7812b956097ef581188d08878c9438"}
+- 2026-12-23 13:02:51Z | 2026-12-23 18:32:51 IST | verify_step | worker-a task 17 ticket 29 {"step":"issues_gone","commit":"c46edbd0bb7812b956097ef581188d08878c9438"}
+- 2026-12-23 13:02:52Z | 2026-12-23 18:32:52 IST | verify_step | worker-a task 17 ticket 29 {"step":"no_new_issues","commit":"c46edbd0bb7812b956097ef581188d08878c9438"}
+- 2026-12-23 13:02:52Z | 2026-12-23 18:32:52 IST | verify_result | worker-a task 17 ticket 29 {"commit":"c46edbd0bb7812b956097ef581188d08878c9438","result":"pass"}
+- 2026-12-23 13:02:52Z | 2026-12-23 18:32:52 IST | gate_pass | worker-a task 17 ticket 29 {"branch":"fix/task-17-t29","commit":"c46edbd0bb7812b956097ef581188d08878c9438"}
+- 2026-12-23 13:02:59Z | 2026-12-23 18:32:59 IST | pr | worker-a task 17 ticket 29 {"url":"https://github.com/karthikm-ux/async/pull/17","closed":[],"number":17,"result":"opened"}
+- 2026-12-23 13:02:59Z | 2026-12-23 18:32:59 IST | claim | worker-a task 18 ticket 30 {"step":null,"claims":1}
+- 2026-12-23 13:03:12Z | 2026-12-23 18:33:12 IST | tirion_run | worker-a task 18 ticket 30 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.011262,"exitCode":0,"timedOut":false,"tokensIn":79183,"tokensOut":923}
+- 2026-12-23 13:03:14Z | 2026-12-23 18:33:14 IST | push | worker-a task 18 ticket 30 {"branch":"fix/task-18-t30","commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318"}
+- 2026-12-23 13:03:33Z | 2026-12-23 18:33:33 IST | verify_step | worker-a task 18 ticket 30 {"step":"tests","commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318"}
+- 2026-12-23 13:04:36Z | 2026-12-23 18:34:36 IST | verify_step | worker-a task 18 ticket 30 {"step":"analysis","commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318"}
+- 2026-12-23 13:04:36Z | 2026-12-23 18:34:36 IST | verify_step | worker-a task 18 ticket 30 {"step":"gate","commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318"}
+- 2026-12-23 13:04:37Z | 2026-12-23 18:34:37 IST | verify_step | worker-a task 18 ticket 30 {"step":"issues_gone","commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318"}
+- 2026-12-23 13:04:38Z | 2026-12-23 18:34:38 IST | verify_step | worker-a task 18 ticket 30 {"step":"no_new_issues","commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318"}
+- 2026-12-23 13:04:38Z | 2026-12-23 18:34:38 IST | verify_result | worker-a task 18 ticket 30 {"commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318","result":"pass"}
+- 2026-12-23 13:04:38Z | 2026-12-23 18:34:38 IST | gate_pass | worker-a task 18 ticket 30 {"branch":"fix/task-18-t30","commit":"bf6ea6ad64ef2522b13ed926d92264570d78e318"}
+- 2026-12-23 13:04:45Z | 2026-12-23 18:34:45 IST | pr | worker-a task 18 ticket 30 {"url":"https://github.com/karthikm-ux/async/pull/18","closed":[],"number":18,"result":"opened"}
+- 2026-12-23 13:04:45Z | 2026-12-23 18:34:45 IST | claim | worker-a task 19 ticket 31 {"step":null,"claims":1}
+- 2026-12-23 13:05:06Z | 2026-12-23 18:35:06 IST | tirion_run | worker-a task 19 ticket 31 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.012939,"exitCode":0,"timedOut":false,"tokensIn":94223,"tokensOut":1111}
+- 2026-12-23 13:05:07Z | 2026-12-23 18:35:07 IST | push | worker-a task 19 ticket 31 {"branch":"fix/task-19-t31","commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e"}
+- 2026-12-23 13:05:09Z | 2026-12-23 18:35:09 IST | verify_step | worker-a task 19 ticket 31 {"step":"tests","commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e"}
+- 2026-12-23 13:06:44Z | 2026-12-23 18:36:44 IST | verify_step | worker-a task 19 ticket 31 {"step":"analysis","commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e"}
+- 2026-12-23 13:06:44Z | 2026-12-23 18:36:44 IST | verify_step | worker-a task 19 ticket 31 {"step":"gate","commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e"}
+- 2026-12-23 13:06:45Z | 2026-12-23 18:36:45 IST | verify_step | worker-a task 19 ticket 31 {"step":"issues_gone","commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e"}
+- 2026-12-23 13:06:46Z | 2026-12-23 18:36:46 IST | verify_step | worker-a task 19 ticket 31 {"step":"no_new_issues","commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e"}
+- 2026-12-23 13:06:46Z | 2026-12-23 18:36:46 IST | verify_result | worker-a task 19 ticket 31 {"commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e","result":"pass"}
+- 2026-12-23 13:06:46Z | 2026-12-23 18:36:46 IST | gate_pass | worker-a task 19 ticket 31 {"branch":"fix/task-19-t31","commit":"4cca85a68c71fadc0ac0985ada34ece02fe3429e"}
+- 2026-12-23 13:06:52Z | 2026-12-23 18:36:52 IST | pr | worker-a task 19 ticket 31 {"url":"https://github.com/karthikm-ux/async/pull/19","closed":[],"number":19,"result":"opened"}
+- 2026-12-23 13:06:52Z | 2026-12-23 18:36:52 IST | claim | worker-a task 20 ticket 32 {"step":null,"claims":1}
+- 2026-12-23 13:07:11Z | 2026-12-23 18:37:11 IST | tirion_run | worker-a task 20 ticket 32 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010952,"exitCode":0,"timedOut":false,"tokensIn":79977,"tokensOut":771}
+- 2026-12-23 13:07:13Z | 2026-12-23 18:37:13 IST | push | worker-a task 20 ticket 32 {"branch":"fix/task-20-t32","commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb"}
+- 2026-12-23 13:07:16Z | 2026-12-23 18:37:16 IST | verify_step | worker-a task 20 ticket 32 {"step":"tests","commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb"}
+- 2026-12-23 13:08:43Z | 2026-12-23 18:38:43 IST | verify_step | worker-a task 20 ticket 32 {"step":"analysis","commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb"}
+- 2026-12-23 13:08:43Z | 2026-12-23 18:38:43 IST | verify_step | worker-a task 20 ticket 32 {"step":"gate","commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb"}
+- 2026-12-23 13:08:44Z | 2026-12-23 18:38:44 IST | verify_step | worker-a task 20 ticket 32 {"step":"issues_gone","commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb"}
+- 2026-12-23 13:08:45Z | 2026-12-23 18:38:45 IST | verify_step | worker-a task 20 ticket 32 {"step":"no_new_issues","commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb"}
+- 2026-12-23 13:08:45Z | 2026-12-23 18:38:45 IST | verify_result | worker-a task 20 ticket 32 {"commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb","result":"pass"}
+- 2026-12-23 13:08:45Z | 2026-12-23 18:38:45 IST | gate_pass | worker-a task 20 ticket 32 {"branch":"fix/task-20-t32","commit":"fc7a98f32c05f5d62bef5a79efdde11b1c2579bb"}
+- 2026-12-23 13:08:51Z | 2026-12-23 18:38:51 IST | pr | worker-a task 20 ticket 32 {"url":"https://github.com/karthikm-ux/async/pull/20","closed":[],"number":20,"result":"opened"}
+- 2026-12-23 13:08:51Z | 2026-12-23 18:38:51 IST | claim | worker-a task 21 ticket 33 {"step":null,"claims":1}
+- 2026-12-23 13:09:12Z | 2026-12-23 18:39:12 IST | tirion_run | worker-a task 21 ticket 33 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.015038,"exitCode":0,"timedOut":false,"tokensIn":82717,"tokensOut":1290}
+- 2026-12-23 13:09:14Z | 2026-12-23 18:39:14 IST | push | worker-a task 21 ticket 33 {"branch":"fix/task-21-t33","commit":"5762c138b51d291c01c69272655b355721caba98"}
+- 2026-12-23 13:09:15Z | 2026-12-23 18:39:15 IST | verify_step | worker-a task 21 ticket 33 {"step":"tests","commit":"5762c138b51d291c01c69272655b355721caba98"}
+- 2026-12-23 13:10:46Z | 2026-12-23 18:40:46 IST | verify_step | worker-a task 21 ticket 33 {"step":"analysis","commit":"5762c138b51d291c01c69272655b355721caba98"}
+- 2026-12-23 13:10:46Z | 2026-12-23 18:40:46 IST | verify_step | worker-a task 21 ticket 33 {"step":"gate","commit":"5762c138b51d291c01c69272655b355721caba98"}
+- 2026-12-23 13:10:47Z | 2026-12-23 18:40:47 IST | verify_step | worker-a task 21 ticket 33 {"step":"issues_gone","commit":"5762c138b51d291c01c69272655b355721caba98"}
+- 2026-12-23 13:10:48Z | 2026-12-23 18:40:48 IST | verify_step | worker-a task 21 ticket 33 {"step":"no_new_issues","commit":"5762c138b51d291c01c69272655b355721caba98"}
+- 2026-12-23 13:10:48Z | 2026-12-23 18:40:48 IST | verify_result | worker-a task 21 ticket 33 {"commit":"5762c138b51d291c01c69272655b355721caba98","result":"pass"}
+- 2026-12-23 13:10:48Z | 2026-12-23 18:40:48 IST | gate_pass | worker-a task 21 ticket 33 {"branch":"fix/task-21-t33","commit":"5762c138b51d291c01c69272655b355721caba98"}
+- 2026-12-23 13:10:54Z | 2026-12-23 18:40:54 IST | pr | worker-a task 21 ticket 33 {"url":"https://github.com/karthikm-ux/async/pull/21","closed":[],"number":21,"result":"opened"}
+- 2026-12-23 13:10:54Z | 2026-12-23 18:40:54 IST | claim | worker-a task 22 ticket 34 {"step":null,"claims":1}
+- 2026-12-23 13:12:31Z | 2026-12-23 18:42:31 IST | failover | worker-b {"primary":"worker-a","silentSec":67}
+- 2026-12-23 13:12:31Z | 2026-12-23 18:42:31 IST | claim | worker-b task 22 ticket 35 {"step":"fixing","claims":2}
+- 2026-12-23 13:12:31Z | 2026-12-23 18:42:31 IST | takeover | worker-b task 22 ticket 35 {"fromStep":"fixing","previousBranch":null}
+- 2026-12-23 13:12:31Z | 2026-12-23 18:42:31 IST | workflow_resume | worker-b task 22 ticket 35 {"row":{"node":"fix","step":"fixing"},"next":["fix"],"phase":"after_superstep","runId":"task-22","completed":["start","route"],"superstep":1}
+- 2026-12-23 13:12:45Z | 2026-12-23 18:42:45 IST | tirion_run | worker-b task 22 ticket 35 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.011227,"exitCode":0,"timedOut":false,"tokensIn":86343,"tokensOut":835}
+- 2026-12-23 13:12:46Z | 2026-12-23 18:42:46 IST | push | worker-b task 22 ticket 35 {"branch":"fix/task-22-t35","commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d"}
+- 2026-12-23 13:12:48Z | 2026-12-23 18:42:48 IST | verify_step | worker-b task 22 ticket 35 {"step":"tests","commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d"}
+- 2026-12-23 13:14:12Z | 2026-12-23 18:44:12 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":["task-22-t34"],"tirion_ok":true,"vortex_ok":false,"omega_runs":[{"next":["verify"],"phase":"after_superstep","runId":"task-22","status":"waiting","completed"…
+- 2026-12-23 13:14:12Z | 2026-12-23 18:44:12 IST | claim | worker-a task 23 ticket 36 {"step":null,"claims":1}
+- 2026-12-23 13:14:17Z | 2026-12-23 18:44:17 IST | verify_step | worker-b task 22 ticket 35 {"step":"analysis","commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d"}
+- 2026-12-23 13:14:18Z | 2026-12-23 18:44:18 IST | verify_step | worker-b task 22 ticket 35 {"step":"gate","commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d"}
+- 2026-12-23 13:14:18Z | 2026-12-23 18:44:18 IST | verify_step | worker-b task 22 ticket 35 {"step":"issues_gone","commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d"}
+- 2026-12-23 13:14:19Z | 2026-12-23 18:44:19 IST | verify_step | worker-b task 22 ticket 35 {"step":"no_new_issues","commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d"}
+- 2026-12-23 13:14:19Z | 2026-12-23 18:44:19 IST | verify_result | worker-b task 22 ticket 35 {"commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d","result":"pass"}
+- 2026-12-23 13:14:19Z | 2026-12-23 18:44:19 IST | gate_pass | worker-b task 22 ticket 35 {"branch":"fix/task-22-t35","commit":"1b79d4dad5e4d5cc4ed4c2c80ee3a1fe856a138d"}
+- 2026-12-23 13:14:26Z | 2026-12-23 18:44:26 IST | pr | worker-b task 22 ticket 35 {"url":"https://github.com/karthikm-ux/async/pull/22","closed":[],"number":22,"result":"opened"}
+- 2026-12-23 13:14:26Z | 2026-12-23 18:44:26 IST | standby | worker-b {"primary":"worker-a"}
+- 2026-12-23 13:14:31Z | 2026-12-23 18:44:31 IST | tirion_run | worker-a task 23 ticket 36 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.01236,"exitCode":0,"timedOut":false,"tokensIn":95482,"tokensOut":844}
+- 2026-12-23 13:14:33Z | 2026-12-23 18:44:33 IST | push | worker-a task 23 ticket 36 {"branch":"fix/task-23-t36","commit":"a5833aa1c60e3567587f80750b2c8975e55d9159"}
+- 2026-12-23 13:14:53Z | 2026-12-23 18:44:53 IST | verify_step | worker-a task 23 ticket 36 {"step":"tests","commit":"a5833aa1c60e3567587f80750b2c8975e55d9159"}
+- 2026-12-23 13:16:02Z | 2026-12-23 18:46:02 IST | verify_step | worker-a task 23 ticket 36 {"step":"analysis","commit":"a5833aa1c60e3567587f80750b2c8975e55d9159"}
+- 2026-12-23 13:16:03Z | 2026-12-23 18:46:03 IST | verify_step | worker-a task 23 ticket 36 {"step":"gate","commit":"a5833aa1c60e3567587f80750b2c8975e55d9159"}
+- 2026-12-23 13:16:03Z | 2026-12-23 18:46:03 IST | verify_step | worker-a task 23 ticket 36 {"step":"issues_gone","commit":"a5833aa1c60e3567587f80750b2c8975e55d9159"}
+- 2026-12-23 13:16:05Z | 2026-12-23 18:46:05 IST | verify_step | worker-a task 23 ticket 36 {"step":"no_new_issues","commit":"a5833aa1c60e3567587f80750b2c8975e55d9159"}
+- 2026-12-23 13:16:05Z | 2026-12-23 18:46:05 IST | verify_result | worker-a task 23 ticket 36 {"commit":"a5833aa1c60e3567587f80750b2c8975e55d9159","result":"pass"}
+- 2026-12-23 13:16:05Z | 2026-12-23 18:46:05 IST | gate_pass | worker-a task 23 ticket 36 {"branch":"fix/task-23-t36","commit":"a5833aa1c60e3567587f80750b2c8975e55d9159"}
+- 2026-12-23 13:16:12Z | 2026-12-23 18:46:12 IST | pr | worker-a task 23 ticket 36 {"url":"https://github.com/karthikm-ux/async/pull/23","closed":[],"number":23,"result":"opened"}
+- 2026-12-23 13:16:12Z | 2026-12-23 18:46:12 IST | claim | worker-a task 24 ticket 37 {"step":null,"claims":1}
+- 2026-12-23 13:16:58Z | 2026-12-23 18:46:58 IST | tirion_run | worker-a task 24 ticket 37 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.012422,"exitCode":0,"timedOut":false,"tokensIn":83116,"tokensOut":1234}
+- 2026-12-23 13:17:00Z | 2026-12-23 18:47:00 IST | push | worker-a task 24 ticket 37 {"branch":"fix/task-24-t37","commit":"20c95e3a316a84fd71b2781e045d6a15259cf115"}
+- 2026-12-23 13:17:19Z | 2026-12-23 18:47:19 IST | verify_step | worker-a task 24 ticket 37 {"step":"tests","commit":"20c95e3a316a84fd71b2781e045d6a15259cf115"}
+- 2026-12-23 13:18:31Z | 2026-12-23 18:48:31 IST | verify_step | worker-a task 24 ticket 37 {"step":"analysis","commit":"20c95e3a316a84fd71b2781e045d6a15259cf115"}
+- 2026-12-23 13:18:31Z | 2026-12-23 18:48:31 IST | verify_step | worker-a task 24 ticket 37 {"step":"gate","commit":"20c95e3a316a84fd71b2781e045d6a15259cf115"}
+- 2026-12-23 13:18:31Z | 2026-12-23 18:48:31 IST | verify_step | worker-a task 24 ticket 37 {"step":"issues_gone","commit":"20c95e3a316a84fd71b2781e045d6a15259cf115"}
+- 2026-12-23 13:18:32Z | 2026-12-23 18:48:32 IST | verify_step | worker-a task 24 ticket 37 {"step":"no_new_issues","commit":"20c95e3a316a84fd71b2781e045d6a15259cf115"}
+- 2026-12-23 13:18:32Z | 2026-12-23 18:48:32 IST | verify_result | worker-a task 24 ticket 37 {"commit":"20c95e3a316a84fd71b2781e045d6a15259cf115","result":"pass"}
+- 2026-12-23 13:18:33Z | 2026-12-23 18:48:33 IST | gate_pass | worker-a task 24 ticket 37 {"branch":"fix/task-24-t37","commit":"20c95e3a316a84fd71b2781e045d6a15259cf115"}
+- 2026-12-23 13:18:39Z | 2026-12-23 18:48:39 IST | pr | worker-a task 24 ticket 37 {"url":"https://github.com/karthikm-ux/async/pull/24","closed":[],"number":24,"result":"opened"}
+- 2026-12-23 13:18:39Z | 2026-12-23 18:48:39 IST | claim | worker-a task 25 ticket 38 {"step":null,"claims":1}
+- 2026-12-23 13:19:03Z | 2026-12-23 18:49:03 IST | tirion_run | worker-a task 25 ticket 38 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.015362,"exitCode":0,"timedOut":false,"tokensIn":79397,"tokensOut":644}
+- 2026-12-23 13:19:05Z | 2026-12-23 18:49:05 IST | push | worker-a task 25 ticket 38 {"branch":"fix/task-25-t38","commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96"}
+- 2026-12-23 13:19:07Z | 2026-12-23 18:49:07 IST | verify_step | worker-a task 25 ticket 38 {"step":"tests","commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96"}
+- 2026-12-23 13:20:32Z | 2026-12-23 18:50:32 IST | verify_step | worker-a task 25 ticket 38 {"step":"analysis","commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96"}
+- 2026-12-23 13:20:33Z | 2026-12-23 18:50:33 IST | verify_step | worker-a task 25 ticket 38 {"step":"gate","commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96"}
+- 2026-12-23 13:20:34Z | 2026-12-23 18:50:34 IST | verify_step | worker-a task 25 ticket 38 {"step":"issues_gone","commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96"}
+- 2026-12-23 13:20:37Z | 2026-12-23 18:50:37 IST | verify_step | worker-a task 25 ticket 38 {"step":"no_new_issues","commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96"}
+- 2026-12-23 13:20:37Z | 2026-12-23 18:50:37 IST | verify_result | worker-a task 25 ticket 38 {"commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96","result":"pass"}
+- 2026-12-23 13:20:37Z | 2026-12-23 18:50:37 IST | gate_pass | worker-a task 25 ticket 38 {"branch":"fix/task-25-t38","commit":"8ec0520cc8e88cb7aba26ec336016081a125fc96"}
+- 2026-12-23 13:20:44Z | 2026-12-23 18:50:44 IST | pr | worker-a task 25 ticket 38 {"url":"https://github.com/karthikm-ux/async/pull/25","closed":[],"number":25,"result":"opened"}
+- 2026-12-23 13:20:44Z | 2026-12-23 18:50:44 IST | claim | worker-a task 26 ticket 39 {"step":null,"claims":1}
+- 2026-12-23 13:20:59Z | 2026-12-23 18:50:59 IST | tirion_run | worker-a task 26 ticket 39 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010794,"exitCode":0,"timedOut":false,"tokensIn":68359,"tokensOut":815}
+- 2026-12-23 13:21:01Z | 2026-12-23 18:51:01 IST | push | worker-a task 26 ticket 39 {"branch":"fix/task-26-t39","commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc"}
+- 2026-12-23 13:21:19Z | 2026-12-23 18:51:19 IST | verify_step | worker-a task 26 ticket 39 {"step":"tests","commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc"}
+- 2026-12-23 13:22:23Z | 2026-12-23 18:52:23 IST | verify_step | worker-a task 26 ticket 39 {"step":"analysis","commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc"}
+- 2026-12-23 13:22:23Z | 2026-12-23 18:52:23 IST | verify_step | worker-a task 26 ticket 39 {"step":"gate","commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc"}
+- 2026-12-23 13:22:26Z | 2026-12-23 18:52:26 IST | verify_step | worker-a task 26 ticket 39 {"step":"issues_gone","commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc"}
+- 2026-12-23 13:22:27Z | 2026-12-23 18:52:27 IST | verify_step | worker-a task 26 ticket 39 {"step":"no_new_issues","commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc"}
+- 2026-12-23 13:22:27Z | 2026-12-23 18:52:27 IST | verify_result | worker-a task 26 ticket 39 {"commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc","result":"pass"}
+- 2026-12-23 13:22:27Z | 2026-12-23 18:52:27 IST | gate_pass | worker-a task 26 ticket 39 {"branch":"fix/task-26-t39","commit":"90f3d300842fa258ea6fbc319b85ae99a80ce5cc"}
+- 2026-12-23 13:22:34Z | 2026-12-23 18:52:34 IST | pr | worker-a task 26 ticket 39 {"url":"https://github.com/karthikm-ux/async/pull/26","closed":[],"number":26,"result":"opened"}
+- 2026-12-23 13:22:34Z | 2026-12-23 18:52:34 IST | claim | worker-a task 27 ticket 40 {"step":null,"claims":1}
+- 2026-12-23 13:22:57Z | 2026-12-23 18:52:57 IST | tirion_run | worker-a task 27 ticket 40 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.016238,"exitCode":0,"timedOut":false,"tokensIn":104637,"tokensOut":999}
+- 2026-12-23 13:23:00Z | 2026-12-23 18:53:00 IST | push | worker-a task 27 ticket 40 {"branch":"fix/task-27-t40","commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253"}
+- 2026-12-23 13:23:02Z | 2026-12-23 18:53:02 IST | verify_step | worker-a task 27 ticket 40 {"step":"tests","commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253"}
+- 2026-12-23 13:24:27Z | 2026-12-23 18:54:27 IST | verify_step | worker-a task 27 ticket 40 {"step":"analysis","commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253"}
+- 2026-12-23 13:24:28Z | 2026-12-23 18:54:28 IST | verify_step | worker-a task 27 ticket 40 {"step":"gate","commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253"}
+- 2026-12-23 13:24:28Z | 2026-12-23 18:54:28 IST | verify_step | worker-a task 27 ticket 40 {"step":"issues_gone","commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253"}
+- 2026-12-23 13:24:29Z | 2026-12-23 18:54:29 IST | verify_step | worker-a task 27 ticket 40 {"step":"no_new_issues","commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253"}
+- 2026-12-23 13:24:29Z | 2026-12-23 18:54:29 IST | verify_result | worker-a task 27 ticket 40 {"commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253","result":"pass"}
+- 2026-12-23 13:24:29Z | 2026-12-23 18:54:29 IST | gate_pass | worker-a task 27 ticket 40 {"branch":"fix/task-27-t40","commit":"22a41c623c85b10ae2546a4c86960ddea4fd1253"}
+- 2026-12-23 13:24:40Z | 2026-12-23 18:54:40 IST | pr | worker-a task 27 ticket 40 {"url":"https://github.com/karthikm-ux/async/pull/27","closed":[],"number":27,"result":"opened"}
+- 2026-12-23 14:00:05Z | 2026-12-23 19:30:05 IST | plan | control {"safe":43,"found":47,"tasks":6,"appended":0,"deferred":0,"inserted":{"tasks":{"known":0,"inserted":6},"issues":{"known":0,"inserted":9}},"alreadyPlanned":24,"unsafeByReason":{"rule_not_allowed":4}}
+- 2026-12-23 14:00:12Z | 2026-12-23 19:30:12 IST | claim | worker-a task 28 ticket 41 {"step":null,"claims":1}
+- 2026-12-23 14:01:11Z | 2026-12-23 19:31:11 IST | tirion_run | worker-a task 28 ticket 41 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.021221,"exitCode":0,"timedOut":false,"tokensIn":138152,"tokensOut":2032}
+- 2026-12-23 14:01:13Z | 2026-12-23 19:31:13 IST | push | worker-a task 28 ticket 41 {"branch":"fix/task-28-t41","commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37"}
+- 2026-12-23 14:01:32Z | 2026-12-23 19:31:32 IST | verify_step | worker-a task 28 ticket 41 {"step":"tests","commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37"}
+- 2026-12-23 14:02:59Z | 2026-12-23 19:32:59 IST | verify_step | worker-a task 28 ticket 41 {"step":"analysis","commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37"}
+- 2026-12-23 14:03:00Z | 2026-12-23 19:33:00 IST | verify_step | worker-a task 28 ticket 41 {"step":"gate","commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37"}
+- 2026-12-23 14:03:00Z | 2026-12-23 19:33:00 IST | verify_step | worker-a task 28 ticket 41 {"step":"issues_gone","commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37"}
+- 2026-12-23 14:03:01Z | 2026-12-23 19:33:01 IST | verify_step | worker-a task 28 ticket 41 {"step":"no_new_issues","commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37"}
+- 2026-12-23 14:03:01Z | 2026-12-23 19:33:01 IST | verify_result | worker-a task 28 ticket 41 {"commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37","result":"pass"}
+- 2026-12-23 14:03:01Z | 2026-12-23 19:33:01 IST | gate_pass | worker-a task 28 ticket 41 {"branch":"fix/task-28-t41","commit":"2d6149d973660aa2d91c9e3bb4191ab49fc82b37"}
+- 2026-12-23 14:03:08Z | 2026-12-23 19:33:08 IST | pr | worker-a task 28 ticket 41 {"url":"https://github.com/karthikm-ux/async/pull/28","closed":[],"number":28,"result":"opened"}
+- 2026-12-23 14:03:08Z | 2026-12-23 19:33:08 IST | claim | worker-a task 29 ticket 42 {"step":null,"claims":1}
+- 2026-12-23 14:03:45Z | 2026-12-23 19:33:45 IST | tirion_run | worker-a task 29 ticket 42 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.013076,"exitCode":0,"timedOut":false,"tokensIn":69477,"tokensOut":991}
+- 2026-12-23 14:03:46Z | 2026-12-23 19:33:46 IST | push | worker-a task 29 ticket 42 {"branch":"fix/task-29-t42","commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d"}
+- 2026-12-23 14:04:05Z | 2026-12-23 19:34:05 IST | verify_step | worker-a task 29 ticket 42 {"step":"tests","commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d"}
+- 2026-12-23 14:05:30Z | 2026-12-23 19:35:30 IST | verify_step | worker-a task 29 ticket 42 {"step":"analysis","commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d"}
+- 2026-12-23 14:05:31Z | 2026-12-23 19:35:31 IST | verify_step | worker-a task 29 ticket 42 {"step":"gate","commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d"}
+- 2026-12-23 14:05:31Z | 2026-12-23 19:35:31 IST | verify_step | worker-a task 29 ticket 42 {"step":"issues_gone","commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d"}
+- 2026-12-23 14:05:32Z | 2026-12-23 19:35:32 IST | verify_step | worker-a task 29 ticket 42 {"step":"no_new_issues","commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d"}
+- 2026-12-23 14:05:32Z | 2026-12-23 19:35:32 IST | verify_result | worker-a task 29 ticket 42 {"commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d","result":"pass"}
+- 2026-12-23 14:05:32Z | 2026-12-23 19:35:32 IST | gate_pass | worker-a task 29 ticket 42 {"branch":"fix/task-29-t42","commit":"20ac9e09cfeeffbcb0e3b516a94d0c811bc0566d"}
+- 2026-12-23 14:05:38Z | 2026-12-23 19:35:38 IST | pr | worker-a task 29 ticket 42 {"url":"https://github.com/karthikm-ux/async/pull/29","closed":[],"number":29,"result":"opened"}
+- 2026-12-23 14:05:38Z | 2026-12-23 19:35:38 IST | claim | worker-a task 30 ticket 43 {"step":null,"claims":1}
+- 2026-12-23 14:06:13Z | 2026-12-23 19:36:13 IST | tirion_run | worker-a task 30 ticket 43 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010125,"exitCode":0,"timedOut":false,"tokensIn":68121,"tokensOut":820}
+- 2026-12-23 14:06:15Z | 2026-12-23 19:36:15 IST | push | worker-a task 30 ticket 43 {"branch":"fix/task-30-t43","commit":"226088459565db69bb2d255f478b7476f0547480"}
+- 2026-12-23 14:06:34Z | 2026-12-23 19:36:34 IST | verify_step | worker-a task 30 ticket 43 {"step":"tests","commit":"226088459565db69bb2d255f478b7476f0547480"}
+- 2026-12-23 14:07:38Z | 2026-12-23 19:37:38 IST | verify_step | worker-a task 30 ticket 43 {"step":"analysis","commit":"226088459565db69bb2d255f478b7476f0547480"}
+- 2026-12-23 14:07:39Z | 2026-12-23 19:37:39 IST | verify_step | worker-a task 30 ticket 43 {"step":"gate","commit":"226088459565db69bb2d255f478b7476f0547480"}
+- 2026-12-23 14:07:39Z | 2026-12-23 19:37:39 IST | verify_step | worker-a task 30 ticket 43 {"step":"issues_gone","commit":"226088459565db69bb2d255f478b7476f0547480"}
+- 2026-12-23 14:07:40Z | 2026-12-23 19:37:40 IST | verify_step | worker-a task 30 ticket 43 {"step":"no_new_issues","commit":"226088459565db69bb2d255f478b7476f0547480"}
+- 2026-12-23 14:07:40Z | 2026-12-23 19:37:40 IST | verify_result | worker-a task 30 ticket 43 {"commit":"226088459565db69bb2d255f478b7476f0547480","result":"pass"}
+- 2026-12-23 14:07:40Z | 2026-12-23 19:37:40 IST | gate_pass | worker-a task 30 ticket 43 {"branch":"fix/task-30-t43","commit":"226088459565db69bb2d255f478b7476f0547480"}
+- 2026-12-23 14:07:47Z | 2026-12-23 19:37:47 IST | pr | worker-a task 30 ticket 43 {"url":"https://github.com/karthikm-ux/async/pull/30","closed":[],"number":30,"result":"opened"}
+- 2026-12-23 14:07:47Z | 2026-12-23 19:37:47 IST | claim | worker-a task 31 ticket 44 {"step":null,"claims":1}
+- 2026-12-23 14:08:07Z | 2026-12-23 19:38:07 IST | tirion_run | worker-a task 31 ticket 44 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.009871,"exitCode":0,"timedOut":false,"tokensIn":67225,"tokensOut":747}
+- 2026-12-23 14:08:09Z | 2026-12-23 19:38:09 IST | push | worker-a task 31 ticket 44 {"branch":"fix/task-31-t44","commit":"e2d062f1cfea776e568c3720e05dce5e9562be97"}
+- 2026-12-23 14:08:27Z | 2026-12-23 19:38:27 IST | verify_step | worker-a task 31 ticket 44 {"step":"tests","commit":"e2d062f1cfea776e568c3720e05dce5e9562be97"}
+- 2026-12-23 14:09:31Z | 2026-12-23 19:39:31 IST | verify_step | worker-a task 31 ticket 44 {"step":"analysis","commit":"e2d062f1cfea776e568c3720e05dce5e9562be97"}
+- 2026-12-23 14:09:31Z | 2026-12-23 19:39:31 IST | verify_step | worker-a task 31 ticket 44 {"step":"gate","commit":"e2d062f1cfea776e568c3720e05dce5e9562be97"}
+- 2026-12-23 14:09:32Z | 2026-12-23 19:39:32 IST | verify_step | worker-a task 31 ticket 44 {"step":"issues_gone","commit":"e2d062f1cfea776e568c3720e05dce5e9562be97"}
+- 2026-12-23 14:09:32Z | 2026-12-23 19:39:32 IST | verify_step | worker-a task 31 ticket 44 {"step":"no_new_issues","commit":"e2d062f1cfea776e568c3720e05dce5e9562be97"}
+- 2026-12-23 14:09:32Z | 2026-12-23 19:39:32 IST | verify_result | worker-a task 31 ticket 44 {"commit":"e2d062f1cfea776e568c3720e05dce5e9562be97","result":"pass"}
+- 2026-12-23 14:09:32Z | 2026-12-23 19:39:32 IST | gate_pass | worker-a task 31 ticket 44 {"branch":"fix/task-31-t44","commit":"e2d062f1cfea776e568c3720e05dce5e9562be97"}
+- 2026-12-23 14:09:39Z | 2026-12-23 19:39:39 IST | pr | worker-a task 31 ticket 44 {"url":"https://github.com/karthikm-ux/async/pull/31","closed":[],"number":31,"result":"opened"}
+- 2026-12-23 14:09:39Z | 2026-12-23 19:39:39 IST | claim | worker-a task 32 ticket 45 {"step":null,"claims":1}
+- 2026-12-23 14:09:55Z | 2026-12-23 19:39:55 IST | tirion_run | worker-a task 32 ticket 45 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010509,"exitCode":0,"timedOut":false,"tokensIn":66678,"tokensOut":772}
+- 2026-12-23 14:09:57Z | 2026-12-23 19:39:57 IST | push | worker-a task 32 ticket 45 {"branch":"fix/task-32-t45","commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6"}
+- 2026-12-23 14:10:15Z | 2026-12-23 19:40:15 IST | verify_step | worker-a task 32 ticket 45 {"step":"tests","commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6"}
+- 2026-12-23 14:11:21Z | 2026-12-23 19:41:21 IST | verify_step | worker-a task 32 ticket 45 {"step":"analysis","commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6"}
+- 2026-12-23 14:11:21Z | 2026-12-23 19:41:21 IST | verify_step | worker-a task 32 ticket 45 {"step":"gate","commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6"}
+- 2026-12-23 14:11:22Z | 2026-12-23 19:41:22 IST | verify_step | worker-a task 32 ticket 45 {"step":"issues_gone","commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6"}
+- 2026-12-23 14:11:22Z | 2026-12-23 19:41:22 IST | verify_step | worker-a task 32 ticket 45 {"step":"no_new_issues","commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6"}
+- 2026-12-23 14:11:22Z | 2026-12-23 19:41:22 IST | verify_result | worker-a task 32 ticket 45 {"commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6","result":"pass"}
+- 2026-12-23 14:11:23Z | 2026-12-23 19:41:23 IST | gate_pass | worker-a task 32 ticket 45 {"branch":"fix/task-32-t45","commit":"e9aeb07beaf3b2d23cb2a76d647003429e8aa5e6"}
+- 2026-12-23 14:11:29Z | 2026-12-23 19:41:29 IST | pr | worker-a task 32 ticket 45 {"url":"https://github.com/karthikm-ux/async/pull/32","closed":[],"number":32,"result":"opened"}
+- 2026-12-23 14:11:29Z | 2026-12-23 19:41:29 IST | claim | worker-a task 33 ticket 46 {"step":null,"claims":1}
+- 2026-12-23 14:11:43Z | 2026-12-23 19:41:43 IST | tirion_run | worker-a task 33 ticket 46 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010985,"exitCode":0,"timedOut":false,"tokensIn":79556,"tokensOut":799}
+- 2026-12-23 14:11:45Z | 2026-12-23 19:41:45 IST | push | worker-a task 33 ticket 46 {"branch":"fix/task-33-t46","commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95"}
+- 2026-12-23 14:11:47Z | 2026-12-23 19:41:47 IST | verify_step | worker-a task 33 ticket 46 {"step":"tests","commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95"}
+- 2026-12-23 14:13:40Z | 2026-12-23 19:43:40 IST | verify_step | worker-a task 33 ticket 46 {"step":"analysis","commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95"}
+- 2026-12-23 14:13:41Z | 2026-12-23 19:43:41 IST | verify_step | worker-a task 33 ticket 46 {"step":"gate","commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95"}
+- 2026-12-23 14:13:41Z | 2026-12-23 19:43:41 IST | verify_step | worker-a task 33 ticket 46 {"step":"issues_gone","commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95"}
+- 2026-12-23 14:13:42Z | 2026-12-23 19:43:42 IST | verify_step | worker-a task 33 ticket 46 {"step":"no_new_issues","commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95"}
+- 2026-12-23 14:13:42Z | 2026-12-23 19:43:42 IST | verify_result | worker-a task 33 ticket 46 {"commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95","result":"pass"}
+- 2026-12-23 14:13:42Z | 2026-12-23 19:43:42 IST | gate_pass | worker-a task 33 ticket 46 {"branch":"fix/task-33-t46","commit":"b1201659fe33c8b7c733c1dc2f06b9469265ac95"}
+- 2026-12-23 14:13:48Z | 2026-12-23 19:43:48 IST | pr | worker-a task 33 ticket 46 {"url":"https://github.com/karthikm-ux/async/pull/33","closed":[],"number":33,"result":"opened"}
+- 2026-12-23 15:00:09Z | 2026-12-23 20:30:09 IST | plan | control {"safe":43,"found":47,"tasks":0,"appended":0,"deferred":0,"inserted":{"tasks":{"known":0,"inserted":0},"issues":{"known":0,"inserted":0}},"alreadyPlanned":30,"unsafeByReason":{"rule_not_allowed":4}}
+- 2026-12-23 16:00:13Z | 2026-12-23 21:30:13 IST | plan | control {"safe":47,"found":51,"tasks":4,"appended":0,"deferred":0,"inserted":{"tasks":{"known":0,"inserted":4},"issues":{"known":0,"inserted":4}},"alreadyPlanned":30,"unsafeByReason":{"rule_not_allowed":4}}
+- 2026-12-23 16:00:25Z | 2026-12-23 21:30:25 IST | claim | worker-a task 34 ticket 47 {"step":null,"claims":1}
+- 2026-12-23 16:00:54Z | 2026-12-23 21:30:54 IST | tirion_run | worker-a task 34 ticket 47 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.012573,"exitCode":0,"timedOut":false,"tokensIn":95996,"tokensOut":776}
+- 2026-12-23 16:00:57Z | 2026-12-23 21:30:57 IST | push | worker-a task 34 ticket 47 {"branch":"fix/task-34-t47","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:01:15Z | 2026-12-23 21:31:15 IST | verify_step | worker-a task 34 ticket 47 {"step":"tests","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:02:43Z | 2026-12-23 21:32:43 IST | failover | worker-b {"primary":"worker-a","silentSec":67}
+- 2026-12-23 16:02:43Z | 2026-12-23 21:32:43 IST | claim | worker-b task 34 ticket 48 {"step":"verifying","claims":2}
+- 2026-12-23 16:02:43Z | 2026-12-23 21:32:43 IST | takeover | worker-b task 34 ticket 48 {"fromStep":"verifying","previousBranch":"fix/task-34-t47"}
+- 2026-12-23 16:02:43Z | 2026-12-23 21:32:43 IST | workflow_resume | worker-b task 34 ticket 48 {"row":{"node":"verify","step":"verifying"},"next":["verify"],"phase":"after_superstep","runId":"task-34","completed":["start","route","fix"],"superstep":2}
+- 2026-12-23 16:02:46Z | 2026-12-23 21:32:46 IST | push | worker-b task 34 ticket 48 {"branch":"fix/task-34-t48","commit":"d5989843b67e905001f99fbc914766b3bad0c12f","reason":"takeover","previousBranch":"fix/task-34-t47"}
+- 2026-12-23 16:03:04Z | 2026-12-23 21:33:04 IST | verify_step | worker-b task 34 ticket 48 {"step":"tests","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:04:32Z | 2026-12-23 21:34:32 IST | verify_step | worker-b task 34 ticket 48 {"step":"analysis","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:04:32Z | 2026-12-23 21:34:32 IST | verify_step | worker-b task 34 ticket 48 {"step":"gate","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:04:33Z | 2026-12-23 21:34:33 IST | verify_step | worker-b task 34 ticket 48 {"step":"issues_gone","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:04:33Z | 2026-12-23 21:34:33 IST | verify_step | worker-b task 34 ticket 48 {"step":"no_new_issues","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:04:33Z | 2026-12-23 21:34:33 IST | verify_result | worker-b task 34 ticket 48 {"commit":"d5989843b67e905001f99fbc914766b3bad0c12f","result":"pass"}
+- 2026-12-23 16:04:33Z | 2026-12-23 21:34:33 IST | gate_pass | worker-b task 34 ticket 48 {"branch":"fix/task-34-t48","commit":"d5989843b67e905001f99fbc914766b3bad0c12f"}
+- 2026-12-23 16:04:41Z | 2026-12-23 21:34:41 IST | pr | worker-b task 34 ticket 48 {"url":"https://github.com/karthikm-ux/async/pull/34","closed":[],"number":34,"result":"opened"}
+- 2026-12-23 16:04:41Z | 2026-12-23 21:34:41 IST | claim | worker-b task 35 ticket 49 {"step":null,"claims":1}
+- 2026-12-23 16:05:11Z | 2026-12-23 21:35:11 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":["task-34-t47"],"tirion_ok":true,"vortex_ok":false,"omega_runs":[{"next":["fix"],"phase":"after_superstep","runId":"task-35","status":"waiting","completed":["…
+- 2026-12-23 16:05:11Z | 2026-12-23 21:35:11 IST | claim | worker-a task 36 ticket 50 {"step":null,"claims":1}
+- 2026-12-23 16:05:22Z | 2026-12-23 21:35:22 IST | tirion_run | worker-b task 35 ticket 49 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.020261,"exitCode":0,"timedOut":false,"tokensIn":102838,"tokensOut":1021}
+- 2026-12-23 16:05:24Z | 2026-12-23 21:35:24 IST | push | worker-b task 35 ticket 49 {"branch":"fix/task-35-t49","commit":"83b4f348660441fda239bf923ffcb5ea794e12dd"}
+- 2026-12-23 16:05:26Z | 2026-12-23 21:35:26 IST | verify_step | worker-b task 35 ticket 49 {"step":"tests","commit":"83b4f348660441fda239bf923ffcb5ea794e12dd"}
+- 2026-12-23 16:06:03Z | 2026-12-23 21:36:03 IST | tirion_run | worker-a task 36 ticket 50 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.018994,"exitCode":0,"timedOut":false,"tokensIn":81228,"tokensOut":1061}
+- 2026-12-23 16:06:05Z | 2026-12-23 21:36:05 IST | push | worker-a task 36 ticket 50 {"branch":"fix/task-36-t50","commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1"}
+- 2026-12-23 16:06:09Z | 2026-12-23 21:36:09 IST | verify_step | worker-a task 36 ticket 50 {"step":"tests","commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1"}
+- 2026-12-23 16:07:00Z | 2026-12-23 21:37:00 IST | verify_step | worker-b task 35 ticket 49 {"step":"analysis","commit":"83b4f348660441fda239bf923ffcb5ea794e12dd"}
+- 2026-12-23 16:07:00Z | 2026-12-23 21:37:00 IST | verify_step | worker-b task 35 ticket 49 {"step":"gate","commit":"83b4f348660441fda239bf923ffcb5ea794e12dd"}
+- 2026-12-23 16:07:01Z | 2026-12-23 21:37:01 IST | verify_step | worker-b task 35 ticket 49 {"step":"issues_gone","commit":"83b4f348660441fda239bf923ffcb5ea794e12dd"}
+- 2026-12-23 16:07:02Z | 2026-12-23 21:37:02 IST | verify_step | worker-b task 35 ticket 49 {"step":"no_new_issues","commit":"83b4f348660441fda239bf923ffcb5ea794e12dd"}
+- 2026-12-23 16:07:02Z | 2026-12-23 21:37:02 IST | verify_result | worker-b task 35 ticket 49 {"commit":"83b4f348660441fda239bf923ffcb5ea794e12dd","result":"pass"}
+- 2026-12-23 16:07:02Z | 2026-12-23 21:37:02 IST | gate_pass | worker-b task 35 ticket 49 {"branch":"fix/task-35-t49","commit":"83b4f348660441fda239bf923ffcb5ea794e12dd"}
+- 2026-12-23 16:07:08Z | 2026-12-23 21:37:08 IST | pr | worker-b task 35 ticket 49 {"url":"https://github.com/karthikm-ux/async/pull/35","closed":[],"number":35,"result":"opened"}
+- 2026-12-23 16:07:08Z | 2026-12-23 21:37:08 IST | standby | worker-b {"primary":"worker-a"}
+- 2026-12-23 16:08:00Z | 2026-12-23 21:38:00 IST | verify_step | worker-a task 36 ticket 50 {"step":"analysis","commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1"}
+- 2026-12-23 16:08:01Z | 2026-12-23 21:38:01 IST | verify_step | worker-a task 36 ticket 50 {"step":"gate","commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1"}
+- 2026-12-23 16:08:01Z | 2026-12-23 21:38:01 IST | verify_step | worker-a task 36 ticket 50 {"step":"issues_gone","commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1"}
+- 2026-12-23 16:08:02Z | 2026-12-23 21:38:02 IST | verify_step | worker-a task 36 ticket 50 {"step":"no_new_issues","commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1"}
+- 2026-12-23 16:08:02Z | 2026-12-23 21:38:02 IST | verify_result | worker-a task 36 ticket 50 {"commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1","result":"pass"}
+- 2026-12-23 16:08:02Z | 2026-12-23 21:38:02 IST | gate_pass | worker-a task 36 ticket 50 {"branch":"fix/task-36-t50","commit":"f00cbed824808606a9fd4ba3ca30e3384ca41af1"}
+- 2026-12-23 16:08:10Z | 2026-12-23 21:38:10 IST | pr | worker-a task 36 ticket 50 {"url":"https://github.com/karthikm-ux/async/pull/36","closed":[],"number":36,"result":"opened"}
+- 2026-12-23 16:08:10Z | 2026-12-23 21:38:10 IST | claim | worker-a task 37 ticket 51 {"step":null,"claims":1}
+- 2026-12-23 16:08:25Z | 2026-12-23 21:38:25 IST | tirion_run | worker-a task 37 ticket 51 {"kind":"ok","model":"google:gemini-3.5-flash-lite","attempt":1,"costUsd":0.010463,"exitCode":0,"timedOut":false,"tokensIn":68638,"tokensOut":971}
+- 2026-12-23 16:08:27Z | 2026-12-23 21:38:27 IST | push | worker-a task 37 ticket 51 {"branch":"fix/task-37-t51","commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294"}
+- 2026-12-23 16:08:29Z | 2026-12-23 21:38:29 IST | verify_step | worker-a task 37 ticket 51 {"step":"tests","commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294"}
+- 2026-12-23 16:09:55Z | 2026-12-23 21:39:55 IST | verify_step | worker-a task 37 ticket 51 {"step":"analysis","commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294"}
+- 2026-12-23 16:09:56Z | 2026-12-23 21:39:56 IST | verify_step | worker-a task 37 ticket 51 {"step":"gate","commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294"}
+- 2026-12-23 16:09:57Z | 2026-12-23 21:39:57 IST | verify_step | worker-a task 37 ticket 51 {"step":"issues_gone","commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294"}
+- 2026-12-23 16:09:58Z | 2026-12-23 21:39:58 IST | verify_step | worker-a task 37 ticket 51 {"step":"no_new_issues","commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294"}
+- 2026-12-23 16:09:58Z | 2026-12-23 21:39:58 IST | verify_result | worker-a task 37 ticket 51 {"commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294","result":"pass"}
+- 2026-12-23 16:09:58Z | 2026-12-23 21:39:58 IST | gate_pass | worker-a task 37 ticket 51 {"branch":"fix/task-37-t51","commit":"6a7ec46cf375cfd35ab0881391bcfcead4c9f294"}
+- 2026-12-23 16:10:04Z | 2026-12-23 21:40:04 IST | pr | worker-a task 37 ticket 51 {"url":"https://github.com/karthikm-ux/async/pull/37","closed":[],"number":37,"result":"opened"}
+- 2026-12-23 17:00:18Z | 2026-12-23 22:30:18 IST | plan | control {"safe":47,"found":51,"tasks":0,"appended":0,"deferred":0,"inserted":{"tasks":{"known":0,"inserted":0},"issues":{"known":0,"inserted":0}},"alreadyPlanned":34,"unsafeByReason":{"rule_not_allowed":4}}
+- 2026-12-23 17:27:20Z | 2026-12-23 22:57:20 IST | job_stopped | control {"reason":"window_end","windowEnd":"2026-12-23T17:27:00.000Z"}
+- 2026-12-23 17:27:27Z | 2026-12-23 22:57:27 IST | worker_start | worker-b {"pid":40,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:29Z | 2026-12-23 22:57:29 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:31Z | 2026-12-23 22:57:31 IST | worker_start | worker-b {"pid":38,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:33Z | 2026-12-23 22:57:33 IST | report_written | control {"status":"stopped"}
+- 2026-12-23 17:27:34Z | 2026-12-23 22:57:34 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:37Z | 2026-12-23 22:57:37 IST | worker_start | worker-b {"pid":40,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:41Z | 2026-12-23 22:57:41 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:42Z | 2026-12-23 22:57:42 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:43Z | 2026-12-23 22:57:43 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:45Z | 2026-12-23 22:57:45 IST | worker_start | worker-a {"pid":40,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:47Z | 2026-12-23 22:57:47 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:50Z | 2026-12-23 22:57:50 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:51Z | 2026-12-23 22:57:51 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:27:55Z | 2026-12-23 22:57:55 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:28:04Z | 2026-12-23 22:58:04 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:28:04Z | 2026-12-23 22:58:04 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:28:18Z | 2026-12-23 22:58:18 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:28:32Z | 2026-12-23 22:58:32 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:28:45Z | 2026-12-23 22:58:45 IST | worker_start | worker-a {"pid":38,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:29:25Z | 2026-12-23 22:59:25 IST | worker_start | worker-b {"pid":40,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:29:38Z | 2026-12-23 22:59:38 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:30:26Z | 2026-12-23 23:00:26 IST | worker_start | worker-b {"pid":40,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:30:40Z | 2026-12-23 23:00:40 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:31:28Z | 2026-12-23 23:01:28 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:31:41Z | 2026-12-23 23:01:41 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:32:29Z | 2026-12-23 23:02:29 IST | worker_start | worker-b {"pid":40,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:32:43Z | 2026-12-23 23:02:43 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:33:31Z | 2026-12-23 23:03:31 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:33:45Z | 2026-12-23 23:03:45 IST | worker_start | worker-a {"pid":40,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:34:33Z | 2026-12-23 23:04:33 IST | worker_start | worker-b {"pid":40,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:34:46Z | 2026-12-23 23:04:46 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:35:34Z | 2026-12-23 23:05:34 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:35:48Z | 2026-12-23 23:05:48 IST | worker_start | worker-a {"pid":40,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:36:36Z | 2026-12-23 23:06:36 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:36:50Z | 2026-12-23 23:06:50 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:37:38Z | 2026-12-23 23:07:38 IST | worker_start | worker-b {"pid":39,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:37:51Z | 2026-12-23 23:07:51 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:38:39Z | 2026-12-23 23:08:39 IST | worker_start | worker-b {"pid":40,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:38:53Z | 2026-12-23 23:08:53 IST | worker_start | worker-a {"pid":40,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:39:41Z | 2026-12-23 23:09:41 IST | worker_start | worker-b {"pid":38,"host":"846e8c8208cc","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
+- 2026-12-23 17:39:55Z | 2026-12-23 23:09:55 IST | worker_start | worker-a {"pid":39,"host":"cb6054444933","pruned":[],"tirion_ok":true,"vortex_ok":false,"omega_runs":[]}
