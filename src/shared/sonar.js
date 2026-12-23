@@ -229,8 +229,18 @@ export function createSonarClient({
    * @returns {Promise<Array<{ key: string, date: string, revision?: string }>>} Newest first.
    */
   async function projectAnalyses({ projectKey, branch }) {
-    const body = await get("/api/project_analyses/search", { project: projectKey, branch, ps: 100 });
-    return body.analyses ?? [];
+    try {
+      const body = await get("/api/project_analyses/search", { project: projectKey, branch, ps: 100 });
+      return body.analyses ?? [];
+    } catch (error) {
+      // SonarQube Cloud lists analyses of long-lived branches only: a fix branch is short-lived and
+      // answers 400 ("is not of type LONG"). Its latest analysis is in the branch list instead.
+      if (!branch || !(error instanceof SonarError) || error.status !== 400) throw error;
+      const body = await get("/api/project_branches/list", { project: projectKey });
+      const found = (body.branches ?? []).find((/** @type {any} */ b) => b.name === branch);
+      if (!found?.analysisDate) return [];
+      return [{ key: found.branchId ?? branch, date: found.analysisDate, revision: found.commit?.sha }];
+    }
   }
 
   /**
