@@ -12,7 +12,7 @@ $SshArgs = @(
   "-N",
   "-L", "${LocalPgPort}:127.0.0.1:5432",
   "-p", "$SshPort",
-  "-o", "ServerAliveInterval=30",
+  "-o", "ServerAliveInterval=20",
   "-o", "ServerAliveCountMax=3",
   "-o", "ExitOnForwardFailure=yes",
   "-o", "StrictHostKeyChecking=accept-new"
@@ -24,5 +24,10 @@ if ($KeyPath -ne "") {
 }
 
 Write-Host "Opening Option A SSH tunnel: localhost:${LocalPgPort} -> ${VpsHost} -> 127.0.0.1:5432"
-Write-Host "Keep this window open while using Vigilante Dashboard locally (Ctrl+C to close)."
-& ssh @SshArgs $VpsHost
+Write-Host "Auto-reconnect is active. Keep this window open while using Vigilante Dashboard locally (Ctrl+C to close)."
+
+while ($true) {
+  & ssh @SshArgs $VpsHost
+  Write-Host "Tunnel disconnected (exit $LASTEXITCODE); reconnecting in 3s..."
+  Start-Sleep -Seconds 3
+}
