@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq } from 'drizzle-orm';
 import type { VigilanteDb } from '../db/index.js';
-import { morningReports, pullRequests } from '../db/schema.js';
+import { readBackendReport } from '../bridge/backend.js';
+import { morningReports, nightShifts, pullRequests } from '../db/schema.js';
 import { makeRequireAuth } from '../security/authMiddleware.js';
 
 export function registerReportRoutes(app: FastifyInstance, db: VigilanteDb) {
@@ -62,12 +63,17 @@ export function registerReportRoutes(app: FastifyInstance, db: VigilanteDb) {
       return reply.status(404).send({ error: 'Report not found.' });
     }
 
+    // The Reporter can finish after this row was saved, or run again, so its own file comes first.
+    const shift = (await db.select().from(nightShifts).where(eq(nightShifts.id, report.shiftId)).limit(1))[0];
+    const { backendJobId } = JSON.parse(shift?.configJson || '{}') as { backendJobId?: number };
+    const markdown = (backendJobId ? readBackendReport(backendJobId) : null) ?? report.markdownContent;
+
     reply.header('Content-Type', 'text/markdown; charset=utf-8');
     reply.header(
       'Content-Disposition',
       `attachment; filename="vigilante-morning-report-${report.shiftId.slice(0, 8)}.md"`,
     );
-    return reply.send(report.markdownContent);
+    return reply.send(markdown);
   });
 
   // Landing page real-run-only endpoint (returns null until a real verified run exists and is featured)

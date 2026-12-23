@@ -63,7 +63,7 @@ export function totalDowntimeSeconds(outages) {
 }
 
 /**
- * The longest span of the run with no outage in it: what the 6-hour rule is judged on.
+ * The longest span of the run with no outage in it. It does not know when a person stepped in.
  * @param {Date} runStart
  * @param {Date} runEnd
  * @param {Outage[]} outages

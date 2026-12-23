@@ -141,6 +141,7 @@ describe("control/reporter countTokenUse and the Token use section", () => {
       unattended: { from: WINDOW_START, to: WINDOW_END, seconds: 28_800 },
       tirion: { runs: tokenUse.runs, tokens: tokenUse.totalTokens, costUsd: tokenUse.costUsd, byModel: {}, fallbacks: 0 },
       tokenUse,
+      fixes: [],
       duplicateWork: 0
     }));
 
@@ -299,6 +300,15 @@ function suite(databaseUrl) {
       assert.ok(!text.includes("## Summary"));
     });
 
+    it("explains each fix, and puts what needs a person before the fixes", async () => {
+      const text = renderReport(await collectReport(db.pool, jobId));
+      assert.ok(text.includes("| Issues fixed and verified | 2 of 5 |"));
+      assert.ok(text.includes("### 1. lib/a.js"));
+      assert.ok(text.includes("- Line 3, rule S3504 (n): m"));
+      assert.ok(!text.includes("### 2."), "only finished tasks are fixes");
+      assert.ok(text.indexOf("## Needs a human") < text.indexOf("## Fixes in detail"));
+    });
+
     it("says None where a section is empty, and Duplicate work 0 for a quiet job", async () => {
       const quiet = await createJob(db.pool, { repo: "owner/async", windowStart: WINDOW_START, windowEnd: WINDOW_END, budgetUsd: 5, answers: {} });
       const text = renderReport(await collectReport(db.pool, quiet.id));
@@ -330,7 +340,7 @@ function suite(databaseUrl) {
         "- 2026-12-20 19:00:00Z / 2026-12-21 00:30:00 IST to 2026-12-20 19:30:00Z / 2026-12-21 01:00:00 IST: 30 minutes",
         "- 2026-12-20 22:00:00Z / 2026-12-21 03:30:00 IST to 2026-12-20 22:15:00Z / 2026-12-21 03:45:00 IST: 15 minutes",
         "Total downtime: 45 minutes (2 outages)",
-        "## Longest unattended stretch",
+        "## Longest stretch without an outage",
         "- 3 h 15 min (195 minutes), from 2026-12-20 22:15:00Z"
       ]) {
         assert.ok(text.includes(expected), `missing: ${expected}`);
@@ -459,6 +469,16 @@ function suite(databaseUrl) {
         assert.ok(!report.includes("## Summary"));
       }
       assert.ok(logs.includes("report summary skipped"));
+    });
+
+    it("shows the code change of each pull request, masked, and survives one it cannot read", async () => {
+      const diff = `@@ -1 +1 @@\n-var a = "${LEAKED_TOKEN}"\n+let a = "${LEAKED_TOKEN}"`;
+      const good = await writeReport({ db: db.pool, jobId, runsDir, fetchDiff: async () => diff });
+      const text = await readFile(path.join(good.dir, "report.md"), "utf8");
+      assert.ok(text.includes("+let a ="));
+      assert.ok(!text.includes(LEAKED_TOKEN));
+      const bad = await writeReport({ db: db.pool, jobId, runsDir, fetchDiff: async () => Promise.reject(new Error("offline")) });
+      assert.match(await readFile(path.join(bad.dir, "report.md"), "utf8"), /code change could not be read/);
     });
 
     it("fails for a job that does not exist", async () => {
