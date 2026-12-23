@@ -17,8 +17,6 @@ Vigilante is an open-source engineering project built for the **WeMakeDevs Night
 - [System Architecture](#system-architecture)
 - [Crash Recovery & Worker Handoff](#crash-recovery--worker-handoff)
 - [Resilience Engine](#resilience-engine)
-- [How a night runs](#how-a-night-runs)
-- [If the machine goes away](#if-the-machine-goes-away)
 - [Technology Stack](#technology-stack)
 - [Repository Structure](#repository-structure)
 - [Development Roadmap](#development-roadmap)
@@ -277,47 +275,6 @@ Vigilante therefore targets:
 
 ---
 
-## How a night runs
-
-The Planner writes one task per file. A worker claims a task, makes a fresh worktree and fixes the file. The Verifier then runs the tests, waits for the SonarQube analysis of the pushed commit, and opens a draft PR only when the quality gate passes and each issue is gone. A human approves every merge in the morning. Two things keep the model cost of a night low, and neither weakens a check:
-
-- **Free autofix first.** On the first attempt, when every issue of a task has an `autofix` entry in `config/rules.json` (for example `S3504` maps to the ESLint rules `no-var` and `prefer-const`), the worker runs the target repo's own ESLint `--fix` on the file. If the file changed and the diff guard passes, it is committed and pushed like any other fix. If not, the file is restored and Tirion fixes it. A repair attempt always uses Tirion.
-- **A lean Tirion run.** The prompt carries a numbered excerpt of the file around each issue and does not ask for a test run. Tirion starts without subagents and without memory saving, with a cap on model requests (`TIRION_MAX_REQUESTS`) and a low reasoning effort (`TIRION_REASONING_EFFORT`). A run stopped by the cap counts as a failed attempt.
-
-The Verifier and the diff guard judge every fix the same way, whoever made it.
-
-### Token use
-
-The morning report has a "Token use" section with:
-
-- the number of Tirion runs;
-- input and output tokens, and the cost;
-- tokens per verified fix (tokens of the night divided by the tasks that ended `done`);
-- how many tasks the autofix fixed with zero tokens.
-
----
-
-## If the machine goes away
-
-A laptop that shuts down, sleeps or loses power takes every process with it: the control process, both workers, Tirion, git. The night is built to survive that and to say so honestly.
-
-**What happens**
-
-1. Nothing is lost that was already in PostgreSQL. A worker's lease ran out while the machine was away, so when it is back the tasks are claimed again, and a task that had reached step `pushed` is taken over from there, with no second Tirion run and no second PR. A worker that wakes up with an old ticket is fenced.
-2. With the Docker deployment (below) every service has `restart: unless-stopped`, so everything starts by itself when Docker starts again. Without it, systemd units restart the same way.
-3. The control process writes a beat (database time) to the one-row table `control_beat` on every pass. If the previous beat is older than `OUTAGE_SECONDS` (default 120, 60 to 86400), it records one `outage` event for each running job, with `{ from, to, seconds }`. An outage that crossed the end of the window is still recorded; the window check then stops the job as it always does.
-
-**What the morning report shows**
-
-- `report.md` has an **Outages** section: each outage with its start, end and minutes, and the total downtime.
-- **Longest unattended stretch**: the longest span of the job's run with no outage in it. This is the span the 6-hour rule is judged on.
-- `timeline.md` lists the outages in time order with all other events.
-- `npm run status -- <job>` has one line: the number of outages and the total downtime.
-
-If the machine never ran during part of the night, the report says so; the stretch before and after the gap is not counted as one run.
-
----
-
 ## Technology Stack
 
 | Layer | Current / Planned | Notes |
@@ -458,25 +415,6 @@ Starts `night-shift-greeter` via the Omega harness (loading `.env` if present wi
 ```text
 [<ISO-8601-timestamp>] hello night shift
 ```
-
-### Running the night in Docker
-
-The `night` compose profile runs the whole night in containers that restart by themselves: `migrate` (one shot), `control`, `worker-a` and `worker-b`. `docker compose up -d postgres` still starts only PostgreSQL.
-
-1. Fill in `.env` (copy `.env.example`): the SonarQube and GitHub settings, `GITHUB_REPO`, `JOB_ID`. The compose file sets `DATABASE_URL`, `WORKER_ID`, `TARGET_REPO_DIR` and `TIRION_HOME` for each container, so those lines in `.env` are ignored.
-2. Start everything:
-
-   ```bash
-   docker compose --profile night up -d --build
-   ```
-
-   Each worker clones `GITHUB_REPO` into its own volume on first start and runs `npm ci` in it. Each also has its own volume for the Tirion home, so run `tirion vortex setup` and log in once per worker, for example `docker compose exec worker-a tirion vortex setup`. Credentials and checkouts then survive a restart.
-3. Submit and start the job from the host: `npm run submit -- <repo>`, then `npm run start -- <job>`.
-4. **Keep the host from sleeping** (power settings: never sleep while plugged in). If it sleeps or loses power anyway, see [If the machine goes away](#if-the-machine-goes-away). Set **Docker Desktop to start at sign-in**, so the containers come back after a reboot.
-5. Watch it: `docker compose --profile night logs -f`, and `npm run status -- <job>`. Logs also go to `./runs`.
-6. Stop it: `npm run stop -- <job>` ends the night early and the control process writes the report. `docker compose --profile night stop` stops the containers (the workers get 70 seconds to finish their step); `docker compose --profile night down` removes them and keeps the volumes.
-
-Demo: `scripts/docker-pull-the-plug.sh` waits until a task of `worker-a` reaches step `pushed`, runs `docker kill` on its container, waits for `worker-b`'s takeover event, prints the task's events and starts `worker-a` again.
 
 ### Run Tests & Coverage
 
