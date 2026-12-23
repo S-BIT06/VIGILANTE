@@ -43,6 +43,9 @@ ENV PATH="/home/node/.local/bin:/home/node/.tirion/bin:${PATH}"
 RUN curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh -s -- --no-app \
     && command -v tirion
 
+# The shared secrets volume (keys generated on the first start, scripts/docker-entrypoint.sh).
+RUN mkdir -p -m 700 /data/secrets
+
 WORKDIR /app
 
 COPY --chown=node:node package.json package-lock.json .npmrc ./

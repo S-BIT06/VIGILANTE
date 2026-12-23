@@ -31,6 +31,7 @@ import {
   readJobSnapshot,
   runBackendCli,
   saveBackendSettings,
+  waitForWorkers,
   tirionModels,
   tirionProvider,
   windowArg,
@@ -178,8 +179,11 @@ export class BackendEngine {
       const cfg = JSON.parse(shift.configJson) as ShiftConfig;
       const settings = await this.settingsFor(shift.userId, shift.repositoryId);
       await this.event(shift, 'info', 'Saving your settings for the workers', `${settings.GITHUB_REPO}, model ${settings.TIRION_MODELS}`);
+      const savedAt = Date.now();
       await saveBackendSettings(settings);
       await ensureTargetCheckout(settings.GITHUB_REPO, settings.GITHUB_TOKEN);
+      // Workers restart with the new settings and report in again.
+      await waitForWorkers(45_000, savedAt);
 
       await this.event(shift, 'info', 'Pre-scan on the servers', 'Checking the fork, SonarQube, the planner and the workers.');
       const submit = await runBackendCli('src/control/prescan.js', this.submitArgs(settings.GITHUB_REPO, cfg), settings);

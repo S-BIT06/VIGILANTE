@@ -72,7 +72,34 @@ export function encryptBackendSettings(values: Partial<BackendSettings>, keyHex:
   return { ciphertext: ciphertext.toString('base64'), iv: iv.toString('base64'), auth_tag: cipher.getAuthTag().toString('base64') };
 }
 
+/** Decrypts a stored row (the inverse of encryptBackendSettings). */
+export function decryptBackendSettings(row: { ciphertext: string; iv: string; auth_tag: string }, keyHex: string): Record<string, string> {
+  const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), Buffer.from(row.iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(row.auth_tag, 'base64'));
+  const text = Buffer.concat([decipher.update(Buffer.from(row.ciphertext, 'base64')), decipher.final()]).toString('utf8');
+  return pick(JSON.parse(text) as Partial<BackendSettings>);
+}
+
+const sameSettings = (a: Record<string, string>, b: Record<string, string>) =>
+  JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/**
+ * Saves the settings. The version changes only when they changed, since a new version restarts the
+ * control process and the workers (a pre-scan during a night must not interrupt it). Without a
+ * JOB_ID the stored one is kept.
+ */
 export async function saveBackendSettings(values: Partial<BackendSettings>): Promise<number> {
+  const current = (await backendPool().query('SELECT version, ciphertext, iv, auth_tag FROM app_settings WHERE id = 1')).rows[0];
+  if (current) {
+    try {
+      const stored = decryptBackendSettings(current, backendConfig.settingsKeyHex);
+      // A save without a job (Setup, the pre-scan) keeps the job the workers serve.
+      if (values.JOB_ID === undefined && stored.JOB_ID) values = { ...values, JOB_ID: stored.JOB_ID };
+      if (sameSettings(stored, pick(values))) return Number(current.version);
+    } catch {
+      // Written under another key: replace it.
+    }
+  }
   const enc = encryptBackendSettings(values, backendConfig.settingsKeyHex);
   const { rows } = await backendPool().query(
     `INSERT INTO app_settings (id, version, ciphertext, iv, auth_tag) VALUES (1, 1, $1, $2, $3)
@@ -290,5 +317,24 @@ export function readBackendReport(jobId: number): string | null {
     return fs.readFileSync(path.join(backendConfig.runsDir, dir, 'report.md'), 'utf8');
   } catch {
     return null;
+  }
+}
+
+/**
+ * Waits until at least one worker with Tirion ready has reported in (workers table), up to
+ * timeoutMs. Workers that were waiting for settings report themselves within one poll (15 s) of a
+ * save, so the pre-scan right after a save does not see "no workers".
+ */
+export async function waitForWorkers(timeoutMs = 45_000, sinceMs = Date.now()): Promise<number> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const { rows } = await backendPool().query(
+      `SELECT count(*)::int AS n FROM workers
+        WHERE tirion_ok AND last_seen > to_timestamp($1 / 1000.0) - interval '5 seconds'`,
+      [sinceMs],
+    );
+    const n = Number(rows[0]?.n ?? 0);
+    if (n >= 2 || Date.now() >= deadline) return n;
+    await new Promise((r) => setTimeout(r, 3_000));
   }
 }

@@ -95,10 +95,11 @@ describe("docker-compose.yml", async () => {
     }
   });
 
-  it("gives every night service init, the env file, and a stop grace period for the worker's 60 s", () => {
+  it("gives every night service init, an optional env file, and a stop grace period for the worker's 60 s", () => {
     for (const name of ["migrate", ...LONG_RUNNING]) {
       assert.equal(value(services[name], "init"), "true", name);
-      assert.equal(value(services[name], "env_file"), ".env", name);
+      // A self-hosted install starts without .env: settings come from the dashboard.
+      assert.match(services[name], /env_file:\n\s+- path: \.env\n\s+required: false/, name);
     }
     for (const name of LONG_RUNNING) {
       assert.equal(value(services[name], "stop_grace_period"), "70s", name);

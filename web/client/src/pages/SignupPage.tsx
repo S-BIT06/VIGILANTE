@@ -4,8 +4,10 @@ import { Eye, EyeOff, Github } from 'lucide-react';
 import { OwlPasswordMeter } from '../components/brand/OwlPasswordMeter';
 import { apiRequest } from '../lib/api';
 import { usePasswordStrength } from '../lib/usePasswordStrength';
+import { useGithubOAuth } from '../lib/useGithubOAuth';
 
 export const SignupPage: React.FC = () => {
+  const githubOAuth = useGithubOAuth();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,9 +47,11 @@ export const SignupPage: React.FC = () => {
           Create an account
         </h1>
         <p className="mt-1.5 text-xs text-mute">
-          Continue with GitHub to auto-default your repository, or register with a Gmail address.
+          Register with a Gmail address.
         </p>
 
+        {githubOAuth && (
+          <>
         <a
           href="/api/auth/github"
           className="btn btn-quiet mt-4 w-full"
@@ -63,6 +67,8 @@ export const SignupPage: React.FC = () => {
           </span>
           <div className="h-px flex-1 bg-line" />
         </div>
+          </>
+        )}
 
         {successMsg ? (
           <div role="status" className="border border-brand-hi/50 bg-brand-hi/10 p-4 text-sm text-ink rounded-xl">

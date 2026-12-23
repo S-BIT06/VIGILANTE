@@ -3,8 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, Github } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { useGithubOAuth } from '../lib/useGithubOAuth';
 
 export const LoginPage: React.FC = () => {
+  const githubOAuth = useGithubOAuth();
   const { refreshSession } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -44,6 +46,8 @@ export const LoginPage: React.FC = () => {
           Log in
         </h1>
 
+        {githubOAuth && (
+          <>
         <a
           href="/api/auth/github"
           className="btn btn-quiet mt-6 w-full"
@@ -62,6 +66,8 @@ export const LoginPage: React.FC = () => {
           </span>
           <div className="h-px flex-1 bg-line" />
         </div>
+          </>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (

@@ -201,10 +201,14 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
         return reply.status(400).send({ error: strength.reason });
       }
 
-      // No mail server in production: only the deployment's owners may sign up, verified at once.
+      // No mail server in production (a self-hosted install): the first account on a fresh install
+      // is its owner, and OWNER_EMAILS may name more. They are verified at once; nobody else may sign up.
       const ownerSignup = config.isProd && !emailDelivery();
-      if (ownerSignup && !config.ownerEmails.includes(email)) {
-        return reply.status(403).send({ error: 'Sign-ups are closed on this server. Ask its owner for access.' });
+      if (ownerSignup) {
+        const anyUser = await db.select({ id: users.id }).from(users).limit(1);
+        if (anyUser.length > 0 && !config.ownerEmails.includes(email)) {
+          return reply.status(403).send({ error: 'Sign-ups are closed on this server. Ask its owner for access.' });
+        }
       }
 
       const existing = await db
@@ -359,6 +363,11 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
         globalStatus,
       });
     },
+  );
+
+  // What the sign-in pages may offer: GitHub OAuth only when this server has an OAuth app.
+  app.get('/api/auth/options', async (_request, reply) =>
+    reply.send({ githubOAuth: Boolean(config.githubClientId && config.githubClientSecret) }),
   );
 
   app.get('/api/auth/github', async (_request, reply) => {

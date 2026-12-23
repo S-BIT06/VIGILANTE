@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { shortDate } from '../lib/nightShift';
 import { ruleLanguage, ruleMeaning } from '../lib/rules';
 import { StatePanel } from '../components/ui/StatePanel';
+import { useGithubOAuth } from '../lib/useGithubOAuth';
 
 interface RepoRecord {
   id: string;
@@ -87,6 +88,7 @@ const RepoSummary: React.FC<{
 };
 
 export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = ({ mode }) => {
+  const githubOAuth = useGithubOAuth();
   const { user, refreshSession } = useAuth();
   const navigate = useNavigate();
 
@@ -391,13 +393,15 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
               </p>
 
               <div className="mt-4 flex flex-wrap gap-3">
-                <a
-                  href="/api/auth/github"
-                  className="btn btn-quiet inline-flex"
-                >
-                  <Github className="h-4 w-4 text-brand-hi" />
-                  {integrations?.github.connected ? 'Reconnect via GitHub OAuth' : 'Connect GitHub'}
-                </a>
+                {githubOAuth && (
+                  <a
+                    href="/api/auth/github"
+                    className="btn btn-quiet inline-flex"
+                  >
+                    <Github className="h-4 w-4 text-brand-hi" />
+                    {integrations?.github.connected ? 'Reconnect via GitHub OAuth' : 'Connect GitHub'}
+                  </a>
+                )}
                 {mode === 'setup' && integrations?.github.connected && (
                   <button
                     type="button"

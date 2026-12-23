@@ -17,6 +17,7 @@ import {
   parsePrescanOutput,
   runBackendCli,
   saveBackendSettings,
+  waitForWorkers,
   windowArg,
 } from '../bridge/backend.js';
 
@@ -253,8 +254,11 @@ export function registerPreScanRoutes(app: FastifyInstance, db: VigilanteDb) {
     } else {
       try {
         const settings = await new BackendEngine(db).settingsFor(request.auth!.userId, repo.id);
+        const savedAt = Date.now();
         await saveBackendSettings(settings);
         await ensureTargetCheckout(settings.GITHUB_REPO, settings.GITHUB_TOKEN);
+        // Workers restart with the new settings and report in again.
+        await waitForWorkers(45_000, savedAt);
         const res = await runBackendCli(
           'src/control/prescan.js',
           [settings.GITHUB_REPO, '--window', windowArg(new Date(), 60)],
