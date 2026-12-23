@@ -25,6 +25,8 @@
  * @property {Readonly<{ budgetUsd: number }>} model
  * @property {string} runsDir
  * @property {string} targetRepoDir Checkout of the target repo, used by the Planner to look for tests.
+ * @property {string|null} standbyFor Worker this one stands by for (STANDBY_FOR): it claims nothing while that worker's heartbeat is fresh. Null: always active.
+ * @property {number} standbyAfterSec How long the primary may be silent before a standby worker starts claiming.
  * @property {ReadonlyArray<ModelChoice>} tirionModels Models Tirion may use, in order of preference. Empty means Tirion's own default.
  */
 
@@ -195,7 +197,9 @@ export function loadConfig(env = process.env, options = {}) {
     githubOwner: optional("GITHUB_OWNER") || "",
     budgetUsd: optional("BUDGET_USD") || "10.00",
     runsDir: optional("RUNS_DIR") || "runs",
-    targetRepoDir: optional("TARGET_REPO_DIR") || ".worktrees/target"
+    targetRepoDir: optional("TARGET_REPO_DIR") || ".worktrees/target",
+    standbyFor: optional("STANDBY_FOR"),
+    standbyAfterSec: optional("STANDBY_AFTER_SEC") || "60"
   };
 
   /** @type {string[]} */
@@ -283,6 +287,8 @@ export function loadConfig(env = process.env, options = {}) {
     prIntervalMs: Number(raw.prIntervalMs),
     outageSeconds,
     jobId: raw.jobId ? String(raw.jobId) : null,
+    standbyFor: raw.standbyFor && raw.standbyFor.trim() !== raw.workerId ? raw.standbyFor.trim() : null,
+    standbyAfterSec: Number(raw.standbyAfterSec) > 0 ? Number(raw.standbyAfterSec) : 60,
     harnessDir: /** @type {string} */ (raw.harnessDir),
     sonar: Object.freeze({
       hostUrl: /** @type {string} */ (raw.sonarHostUrl),

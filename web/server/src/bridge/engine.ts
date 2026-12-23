@@ -65,7 +65,7 @@ export function taskStatus(status: string, step: string | null): string {
 
 /** Backend event kind -> web timeline event type. */
 export function eventType(kind: string): string {
-  if (kind === 'takeover' || kind === 'checkpoint_mismatch') return 'takeover';
+  if (kind === 'takeover' || kind === 'checkpoint_mismatch' || kind === 'failover') return 'takeover';
   if (kind === 'gate_failed' || kind === 'tests_failed') return 'rejection';
   if (kind.startsWith('gate') || kind === 'push' || kind.startsWith('verif')) return 'verification';
   if (kind === 'pr' || kind === 'pr_open' || kind === 'duplicate_pr') return 'pr_opened';

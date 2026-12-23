@@ -101,6 +101,9 @@ export const WorkflowMap: React.FC = () => {
       const w = workers[i];
       const up = w ? now - new Date(w.lastHeartbeatAt).getTime() < ONLINE_MS : false;
       const busy = up && running && Boolean(w?.currentTaskId);
+      // A standby worker records "standby" when it holds back and "failover" when it takes over.
+      const role = w ? [...events].reverse().find((e) => e.title.startsWith(`Standby (${w.slotName})`) || e.title.startsWith(`Failover (${w.slotName})`)) : undefined;
+      const standby = up && !busy && running && Boolean(role?.title.startsWith("Standby"));
       return {
         id: `worker${i}`,
         x: 860,
@@ -108,8 +111,8 @@ export const WorkflowMap: React.FC = () => {
         icon: Bot,
         kind: 'Worker server',
         title: w ? w.slotName : `Worker ${String.fromCharCode(65 + i)}`,
-        line: !w ? 'Not seen yet' : busy ? 'Fixing with Tirion' : up ? 'Online, waiting for work' : `Last seen ${ago(w.lastHeartbeatAt, now)}`,
-        tone: !w ? 'off' : busy ? 'live' : up ? 'ok' : 'off',
+        line: !w ? 'Not seen yet' : busy ? 'Fixing with Tirion' : standby ? 'Standby, takes over if needed' : up ? 'Online, waiting for work' : `Last seen ${ago(w.lastHeartbeatAt, now)}`,
+        tone: !w ? 'off' : busy ? 'live' : standby ? 'idle' : up ? 'ok' : 'off',
       };
     };
     return [
