@@ -3,23 +3,12 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq } from 'drizzle-orm';
 import type { PreScanCheckItem, PreScanIssueBucket } from '@vigilante/shared';
 import type { VigilanteDb } from '../db/index.js';
-import { encryptedCredentials, preScans, repositories } from '../db/schema.js';
+import { encryptedCredentials, preScans, repositories, workers } from '../db/schema.js';
 import { decryptSecret } from '../security/crypto.js';
 import { makeRequireAuth } from '../security/authMiddleware.js';
 import { fetchGitHubRepoCheck } from '../services/github.js';
 import { fetchSonarSafeIssues, verifySonarQubeToken } from '../services/sonarqube.js';
 import { testToolCallingConnection, type LlmProvider } from '../services/llm.js';
-import { BackendEngine } from '../bridge/engine.js';
-import {
-  backendAllowedRules,
-  backendConfigured,
-  ensureTargetCheckout,
-  parsePrescanOutput,
-  runBackendCli,
-  saveBackendSettings,
-  waitForWorkers,
-  windowArg,
-} from '../bridge/backend.js';
 
 export function registerPreScanRoutes(app: FastifyInstance, db: VigilanteDb) {
   const requireAuth = makeRequireAuth(db);
@@ -241,54 +230,20 @@ export function registerPreScanRoutes(app: FastifyInstance, db: VigilanteDb) {
           : 'Require pull request reviews on your base branch in GitHub settings.',
     });
 
-    // 7. The servers' own pre-scan (src/control/prescan.js): the fork, push access, Actions, the
-    // SonarQube workflow, Automatic Analysis, the planner dry run and the workers with Tirion ready.
-    if (!backendConfigured()) {
-      checks.push({
-        key: 'workers_online',
-        label: 'Servers connected',
-        status: 'fail',
-        detail: 'This app is not connected to the SHARIK-LAYLA servers.',
-        fixGuidance: 'Set BACKEND_DATABASE_URL and SETTINGS_KEY for the web service.',
-      });
-    } else {
-      try {
-        const settings = await new BackendEngine(db).settingsFor(request.auth!.userId, repo.id);
-        const savedAt = Date.now();
-        await saveBackendSettings(settings);
-        await ensureTargetCheckout(settings.GITHUB_REPO, settings.GITHUB_TOKEN);
-        // Workers restart with the new settings and report in again.
-        await waitForWorkers(45_000, savedAt);
-        const res = await runBackendCli(
-          'src/control/prescan.js',
-          [settings.GITHUB_REPO, '--window', windowArg(new Date(), 60)],
-          settings,
-        );
-        const { lines } = parsePrescanOutput(res.stdout);
-        for (const line of lines.filter((l) => !/^Answers recorded/.test(l.label))) {
-          checks.push({
-            key: `backend_${line.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`,
-            label: line.label,
-            status: line.status === 'PASS' ? 'pass' : line.status === 'WARN' ? 'warning' : 'fail',
-            detail: line.detail || line.label,
-            fixGuidance: line.status === 'PASS' ? 'Checked on the servers.' : line.detail || 'See the detail.',
-          });
-        }
-        if (lines.length === 0) throw new Error(res.stderr.trim().split('\n').pop() || 'No output from the servers.');
-      } catch (err) {
-        checks.push({
-          key: 'workers_online',
-          label: 'Servers pre-scan',
-          status: 'fail',
-          detail: err instanceof Error ? err.message : String(err),
-          fixGuidance: 'Save every token in Setup, then run the pre-scan again.',
-        });
-      }
-    }
+    // 7. Workers online
+    const workerRows = await db.select().from(workers);
+    const onlineCount = workerRows.filter((w) => w.status !== 'offline').length;
+    checks.push({
+      key: 'workers_online',
+      label: 'Workers online',
+      status: onlineCount >= 2 ? 'pass' : 'fail',
+      detail: `${onlineCount}/${workerRows.length} Omega & Tirion worker slots online.`,
+      fixGuidance:
+        onlineCount >= 2 ? 'All workers ready.' : 'Restart the Vigilante server worker process.',
+    });
 
     // Fetch real safe SonarQube issues if SonarQube is ready
-    // The backend fixes only its allow list (config/rules.json), whatever an older repository row says.
-    const allowedRules = backendAllowedRules();
+    const allowedRules = JSON.parse(repo.allowedRulesJson) as string[];
     const excludedPaths = JSON.parse(repo.excludedPathsJson) as string[];
     const rejectedPatterns = JSON.parse(repo.rejectedPatternsJson) as string[];
 

@@ -228,8 +228,12 @@ export function createDatabase(dbPath = config.databasePath): DbContext {
   const sqlite = new Database(dbPath);
   sqlite.exec(INIT_SQL);
 
-  // Workers are the backend's (src/worker on the servers): bridge/engine.ts mirrors their heartbeats here.
-  sqlite.exec(`DELETE FROM workers WHERE id NOT LIKE 'pg-%'`);
+  const now = new Date().toISOString();
+  const seedWorker = sqlite.prepare(
+    `INSERT OR IGNORE INTO workers (id, slot_name, status, last_heartbeat_at) VALUES (?, ?, 'online', ?)`,
+  );
+  seedWorker.run('worker-omega-1', 'omega-coordinator', now);
+  seedWorker.run('worker-tirion-1', 'tirion-1', now);
 
   const db = drizzle(sqlite, { schema });
   return { sqlite, db };

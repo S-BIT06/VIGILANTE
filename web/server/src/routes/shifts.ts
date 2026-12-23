@@ -4,15 +4,19 @@ import { and, desc, eq } from 'drizzle-orm';
 import { startShiftSchema } from '@vigilante/shared';
 import type { VigilanteDb } from '../db/index.js';
 import {
+  encryptedCredentials,
   nightShifts,
+  preScans,
   repositories,
   shiftEvents,
   shiftTasks,
   workers,
 } from '../db/schema.js';
+import { decryptSecret } from '../security/crypto.js';
 import { makeRequireAuth } from '../security/authMiddleware.js';
+import { fetchSonarSafeIssues, type SonarIssue } from '../services/sonarqube.js';
 import { shiftEventBus } from '../worker/eventBus.js';
-import type { BackendEngine } from '../bridge/engine.js';
+import type { OmegaEngine } from '../worker/omega.js';
 
 type TaskRow = typeof shiftTasks.$inferSelect;
 
@@ -30,7 +34,7 @@ const isBlocked = (task: TaskRow) => task.status === 'needs_you' && !resolvedAt(
 export function registerShiftRoutes(
   app: FastifyInstance,
   db: VigilanteDb,
-  omega: BackendEngine,
+  omega: OmegaEngine,
 ) {
   const requireAuth = makeRequireAuth(db);
 
@@ -117,6 +121,57 @@ export function registerShiftRoutes(
       });
     }
 
+    // Gather real SonarQube issues from live SonarQube API or latest Pre-scan
+    const rejectedPatterns = JSON.parse(repo.rejectedPatternsJson) as string[];
+    const combinedExclusions = [...body.excludedFiles, ...rejectedPatterns];
+
+    let issues: SonarIssue[] = [];
+    const sonarCreds = await db
+      .select()
+      .from(encryptedCredentials)
+      .where(
+        and(
+          eq(encryptedCredentials.userId, request.auth!.userId),
+          eq(encryptedCredentials.kind, 'sonarqube'),
+        ),
+      )
+      .limit(1);
+
+    if (sonarCreds[0] && repo.sonarProjectKey) {
+      try {
+        issues = await fetchSonarSafeIssues({
+          token: decryptSecret(sonarCreds[0]),
+          projectKey: repo.sonarProjectKey,
+          branch: repo.selectedBranch,
+          allowedRules: body.allowedRules,
+          excludedPaths: combinedExclusions,
+        });
+      } catch {
+        // Fallback to latest pre-scan real issues if Sonar API momentarily unavailable
+      }
+    }
+
+    if (issues.length === 0) {
+      const scanRows = await db
+        .select()
+        .from(preScans)
+        .where(
+          and(eq(preScans.repositoryId, repo.id), eq(preScans.userId, request.auth!.userId)),
+        )
+        .orderBy(desc(preScans.createdAt))
+        .limit(1);
+      if (scanRows[0]) {
+        const parsedScan = JSON.parse(scanRows[0].issuesSummaryJson) as {
+          issues?: SonarIssue[];
+        };
+        issues = (parsedScan.issues ?? []).filter(
+          (i) =>
+            body.allowedRules.includes(i.rule) &&
+            !combinedExclusions.some((pat) => i.filePath.includes(pat.replace(/\*+/g, ''))),
+        );
+      }
+    }
+
     const now = new Date();
     const shiftId = crypto.randomUUID();
     const endsAt = new Date(now.getTime() + body.windowMinutes * 60 * 1000).toISOString();
@@ -133,22 +188,39 @@ export function registerShiftRoutes(
       createdAt: now.toISOString(),
     });
 
+    for (const issue of issues) {
+      await db.insert(shiftTasks).values({
+        id: crypto.randomUUID(),
+        shiftId,
+        userId: request.auth!.userId,
+        repositoryId: repo.id,
+        sonarIssueKey: issue.key,
+        sonarRule: issue.rule,
+        sonarMessage: issue.message,
+        filePath: issue.filePath,
+        lineNumber: issue.line,
+        status: 'queued',
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      });
+    }
+
     await db.insert(shiftEvents).values({
       id: crypto.randomUUID(),
       shiftId,
       userId: request.auth!.userId,
       eventType: 'info',
-      title: 'Starting the night on the servers',
-      detail: `${repo.fullName} (${repo.selectedBranch}): saving your settings, then the pre-scan. The planner queues the safe SonarQube issues; Omega agents hand each fix to Tirion.`,
+      title: body.isDryRun ? 'Dry run started' : 'Night shift started',
+      detail: `${issues.length} safe ${issues.length === 1 ? 'issue' : 'issues'} queued on ${repo.fullName} (${repo.selectedBranch}). It is safe to close this tab.`,
       createdAt: now.toISOString(),
     });
 
-    // Pre-scan, start the backend job and point the workers at it, outside the request.
+    // Launch persistent background worker loop detached from HTTP request lifecycle
     void omega.startShiftLoop(shiftId);
 
     return reply.status(201).send({
       shiftId,
-      queuedTasks: 0,
+      queuedTasks: issues.length,
       safeToCloseTab: true,
     });
   });

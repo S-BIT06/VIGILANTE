@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Bell, CalendarClock, Lock, Shield, Sparkles } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Bell, CalendarClock, KeyRound, Lock, Shield, Sparkles } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { Wave } from '../components/ui/Motion';
 import { PageHead } from '../components/layout/PageHead';
 import { useAuth } from '../context/AuthContext';
+import { OwlPasswordMeter } from '../components/brand/OwlPasswordMeter';
+import { usePasswordStrength } from '../lib/usePasswordStrength';
 import { duration } from '../lib/nightShift';
 import { cronToTime, timeToCron } from '../lib/schedule';
 import { StatePanel } from '../components/ui/StatePanel';
@@ -19,13 +21,16 @@ interface PreferencesRecord {
 }
 
 export const SettingsPage: React.FC<{ onReplayTour: () => void }> = ({ onReplayTour }) => {
-  const { user, refreshSession } = useAuth();
+  const { user, refreshSession, logoutAll } = useAuth();
+  const navigate = useNavigate();
 
   const [prefs, setPrefs] = useState<PreferencesRecord | null>(null);
   const [displayName, setDisplayName] = useState(user?.displayName || '');
   const [defaultOwner, setDefaultOwner] = useState(user?.defaultGithubOwner || '');
   const [devPassword, setDevPassword] = useState('');
   const [devGithubHandle, setDevGithubHandle] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +96,30 @@ export const SettingsPage: React.FC<{ onReplayTour: () => void }> = ({ onReplayT
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed.');
+    }
+  };
+
+  const pwdStrength = usePasswordStrength(newPassword);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pwdStrength.submittable) return;
+    setNotice(null);
+    setError(null);
+    try {
+      await apiRequest('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          currentPassword: currentPassword || 'oauth-setup',
+          newPassword,
+        }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      await refreshSession();
+      setNotice('Password updated cleanly.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Password change failed.');
     }
   };
 
@@ -324,6 +353,82 @@ export const SettingsPage: React.FC<{ onReplayTour: () => void }> = ({ onReplayT
               </form>
             </section>
 
+            {/* Change password (with OwlPasswordMeter) */}
+            <section className="card p-6">
+              <div className="flex items-center gap-2 text-brand-hi">
+                <KeyRound className="h-4 w-4" />
+                <h2 className="text-base font-semibold text-ink">
+                  {user?.hasPassword ? 'Change password' : 'Set a password'}
+                </h2>
+              </div>
+              <form onSubmit={handleChangePassword} className="mt-4 space-y-4">
+                {user?.hasPassword && (
+                  <input
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Current password"
+                    className="w-full border border-line bg-well px-3.5 py-2 text-sm text-ink rounded-xl"
+                  />
+                )}
+                <input
+                  type="password"
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="New password"
+                  className="w-full border border-line bg-well px-3.5 py-2 text-sm text-ink rounded-xl"
+                />
+                <OwlPasswordMeter
+                  password={newPassword}
+                  userInputs={[user?.email || '', user?.displayName || '']}
+                />
+                <button
+                  type="submit"
+                  disabled={!pwdStrength.submittable}
+                  className="btn btn-primary"
+                >
+                  Update password
+                </button>
+              </form>
+            </section>
+
+            {/* Session & Account Deletion */}
+            <section className="card-in border-bad/40 p-6">
+              <h2 className="text-sm font-semibold text-bad">
+                Sign out or delete
+              </h2>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logoutAll();
+                    navigate('/');
+                  }}
+                  className="btn btn-quiet"
+                >
+                  Log out of all devices
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (
+                      window.confirm(
+                        'Delete your Vigilante account and permanently erase all data?',
+                      )
+                    ) {
+                      await apiRequest('/api/auth/account', { method: 'DELETE' });
+                      await refreshSession();
+                      navigate('/');
+                    }
+                  }}
+                  className="border border-bad bg-bad/10 px-4 py-2 text-xs font-semibold text-bad rounded-xl"
+                >
+                  Delete account &amp; data
+                </button>
+              </div>
+            </section>
           </div>
         )}
       </StatePanel>

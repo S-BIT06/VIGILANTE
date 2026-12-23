@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CircleHelp,
@@ -7,6 +7,7 @@ import {
   FolderGit2,
   GitPullRequest,
   LayoutGrid,
+  LogOut,
   Menu,
   Moon,
   MoonStar,
@@ -15,6 +16,7 @@ import {
   Settings2,
   Sun,
   Terminal,
+  Trash2,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -39,6 +41,8 @@ interface NotificationItem {
   createdAt: string;
 }
 
+const SIGNED_OUT_PATHS = ['/login', '/signup', '/forgot-password', '/reset-password', '/verify-email'];
+
 const NAV: Array<{ to: string; label: string; icon: LucideIcon; also?: string[] }> = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { to: '/night-shifts', label: 'Night shifts', icon: MoonStar },
@@ -52,9 +56,34 @@ const NAV: Array<{ to: string; label: string; icon: LucideIcon; also?: string[] 
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
-  if (!user) return <main id="main-content" tabIndex={-1} className="outline-none">{children}</main>;
+  const { pathname } = useLocation();
+  if (!user || SIGNED_OUT_PATHS.includes(pathname)) return <SignedOutFrame>{children}</SignedOutFrame>;
   return <SignedInFrame>{children}</SignedInFrame>;
 };
+
+const SignedOutFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="auth">
+    <div className="auth-frame">
+      <aside className="auth-side">
+        <Link to="/login" className="wordmark" style={{ padding: 0 }}>
+          <Wordmark />
+        </Link>
+        {/* A quarter moon, two thirds of the way through the night. */}
+        <MoonRing phase={0.2} progress={0.66} />
+        <div>
+          <h2>Close the laptop. Wake up to pull requests.</h2>
+          <p>Vigilante fixes small code issues overnight, tests each one, and leaves the merging to you.</p>
+        </div>
+      </aside>
+      <main id="main-content" tabIndex={-1} className="auth-main outline-none">
+        <Link to="/login" className="wordmark">
+          <Wordmark />
+        </Link>
+        {children}
+      </main>
+    </div>
+  </div>
+);
 
 const DAILY = ['/dashboard', '/night-shifts', '/pull-requests', '/reports', '/repositories'];
 const TOOLS: Array<{ to: string; label: string; icon: LucideIcon }> = [
@@ -78,9 +107,10 @@ const RailMoon: React.FC = () => {
 };
 
 const SignedInFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, unreadNotifications, refreshSession } = useAuth();
+  const { user, unreadNotifications, refreshSession, logout, logoutAll } = useAuth();
   const { data } = useNightFeed();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const theme = useTheme();
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -151,6 +181,12 @@ const SignedInFrame: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     setNotes((prev) => prev?.map((n) => ({ ...n, readAt: new Date().toISOString() })) ?? null);
     await refreshSession();
   };
+  const deleteAccount = async () => {
+    if (!window.confirm('Permanently delete your Vigilante account and all repositories, keys, shifts, and reports?')) return;
+    await apiRequest('/api/auth/account', { method: 'DELETE' });
+    await refreshSession();
+    navigate('/');
+  };
 
   const badges: Record<string, { n: number; tone?: string; label: string }> = {
     '/pull-requests': { n: data?.prs.filter((p) => p.status === 'ready').length ?? 0, label: 'ready to review' },
@@ -158,6 +194,10 @@ const SignedInFrame: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   };
   const under = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const name = user!.displayName;
+  const logOut = async () => {
+    await logout();
+    navigate('/');
+  };
   const tab = (to: string) => under(to) && pathname !== '/night-shifts/new' ? true : to === '/repositories' && pathname === '/setup';
 
   return (
@@ -258,12 +298,15 @@ const SignedInFrame: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 )}
                 <span className="me-text">
                   <strong>{name}</strong>
-                  <small>{user!.githubUsername ? `@${user!.githubUsername}` : user!.email ?? 'This computer'}</small>
+                  <small>{user!.githubUsername ? `@${user!.githubUsername}` : user!.email}</small>
                 </span>
               </button>
               {pop === 'me' && (
                 <div className="pop" style={{ width: '15rem' }}>
-                  <Link to="/settings" className="pop-item"><Settings2 aria-hidden="true" />Settings</Link>
+                  <Link to="/settings" className="pop-item"><Settings2 aria-hidden="true" />Account settings</Link>
+                  <button type="button" className="pop-item" onClick={() => void logOut()}><LogOut aria-hidden="true" />Log out</button>
+                  <button type="button" className="pop-item" onClick={async () => { await logoutAll(); navigate('/'); }}><LogOut aria-hidden="true" />Log out of all devices</button>
+                  <button type="button" className="pop-item text-bad" onClick={deleteAccount}><Trash2 aria-hidden="true" />Delete account and data</button>
                 </div>
               )}
             </div>
@@ -281,6 +324,7 @@ const SignedInFrame: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </SlideNav>
             <div className="rail-group">
               <Link to="/help" aria-label="Help" data-tip="Help" aria-current={pathname === '/help' ? 'page' : undefined}><CircleHelp aria-hidden="true" strokeWidth={1.75} /></Link>
+              <button type="button" aria-label="Log out" data-tip="Log out" onClick={() => void logOut()}><LogOut aria-hidden="true" strokeWidth={1.75} /></button>
             </div>
           </Dock>
           <Dissolve className="content" on={pathname}>
