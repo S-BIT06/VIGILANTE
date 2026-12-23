@@ -2,6 +2,7 @@
 import { appendFile, copyFile, mkdir, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import path from "node:path";
 import { assertSafeRef, authFor, runGit } from "./git.js";
+import { BASE_BRANCH } from "../shared/github.js";
 
 /**
  * One git worktree per Executor run (docs/ARCHITECTURE.md sections 4 and 6). The branch is the
@@ -9,7 +10,7 @@ import { assertSafeRef, authFor, runGit } from "./git.js";
  */
 
 export const WORKTREES_DIR = ".worktrees";
-export const DEFAULT_BASE_REF = "origin/main";
+export const DEFAULT_BASE_REF = `origin/${BASE_BRANCH}`;
 const WORKTREE_NAME = /^task-\d+-t\d+$/;
 const ID = /^\d+$/;
 const SETTINGS_FILE = "tirion-settings.toml";

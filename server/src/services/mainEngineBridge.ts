@@ -110,7 +110,7 @@ export function createMainPool(connectionString = config.mainDatabaseUrl): Pool 
   if (!connectionString) return null;
   return new Pool({
     connectionString,
-    connectionTimeoutMillis: 1500,
+    connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 2000,
     max: 3,
   });

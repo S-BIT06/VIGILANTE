@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Vigilante Engine Ã¢â‚¬â€ Option A Ubuntu VPS Bootstrap (22.04 / 24.04)
+# Vigilante Engine ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Option A Ubuntu VPS Bootstrap (22.04 / 24.04)
 # Runs control + worker + PostgreSQL locally on VPS (127.0.0.1:5432) for 6h+ unattended execution.
 # Intended to be run as root (e.g., via `sudo bash bootstrap-ubuntu.sh`).
 
@@ -64,6 +64,7 @@ chown -R "$VIGILANTE_USER:$VIGILANTE_USER" "$INSTALL_DIR"
 echo "[4/7] Deploying Vigilante engine code..."
 if [ -f "$BUNDLE_TAR" ]; then
   tar -xzf "$BUNDLE_TAR" -C "$INSTALL_DIR"
+  sed -i 's/\r$//' "$INSTALL_DIR/scripts/"*.sh 2>/dev/null || true
   chown -R "$VIGILANTE_USER:$VIGILANTE_USER" "$INSTALL_DIR"
 elif [ ! -f "$INSTALL_DIR/package.json" ]; then
   sudo -u "$VIGILANTE_USER" git clone -b main https://github.com/S-BIT06/VIGILANTE.git "$INSTALL_DIR"

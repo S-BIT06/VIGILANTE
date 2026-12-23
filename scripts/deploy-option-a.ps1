@@ -37,12 +37,13 @@ try {
 
   Write-Host "[3/3] Running Option A bootstrap remotely on $VpsHost..."
   $RemoteCmd = "sed -i 's/\r$//' /tmp/bootstrap-ubuntu.sh && chmod +x /tmp/bootstrap-ubuntu.sh && TARGET_REPO='$TargetRepo' sudo -E bash /tmp/bootstrap-ubuntu.sh"
-  & ssh @SshArgs -t $VpsHost $RemoteCmd
+  & ssh @SshArgs $VpsHost $RemoteCmd
   if ($LASTEXITCODE -ne 0) { throw "Remote bootstrap failed." }
 } finally {
   Remove-Item -Force -ErrorAction SilentlyContinue $TmpTar
 }
 
+$KeyHint = if ($KeyPath) { " -KeyPath '$KeyPath'" } else { "" }
 Write-Host ""
 Write-Host "Deployment finished. Next, open the Option A tunnel from another terminal:"
-Write-Host "  .\scripts\tunnel-vps.ps1 -VpsHost $VpsHost $(if ($KeyPath) { "-KeyPath `"$KeyPath`"" })"
+Write-Host "  .\scripts\tunnel-vps.ps1 -VpsHost $VpsHost$KeyHint"

@@ -17,7 +17,7 @@ const PR_FIELDS = "number,url,isDraft,headRefName,createdAt";
 const PR_URL = /\/pull\/(\d+)\s*$/;
 const SUFFIX_FORMAT = /^\/[\w./?=&-]*$/;
 
-export const BASE_BRANCH = "main";
+export const BASE_BRANCH = (process.env.GITHUB_BASE_BRANCH || "").trim() || "main";
 export const MIN_PR_INTERVAL_MS = 60_000;
 export const LABEL_PREFIX = "vigilante-task-";
 const LABEL_COLOR = "0E8A16";

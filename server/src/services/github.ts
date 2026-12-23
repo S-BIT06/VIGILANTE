@@ -23,7 +23,7 @@ export function buildGitHubAuthorizeUrl(state: string): string {
   const params = new URLSearchParams({
     client_id: config.githubClientId,
     redirect_uri: `${config.apiBaseUrl}/api/auth/github/callback`,
-    scope: 'read:user user:email repo',
+    scope: 'read:user user:email read:org repo',
     state,
   });
   return `https://github.com/login/oauth/authorize?${params.toString()}`;

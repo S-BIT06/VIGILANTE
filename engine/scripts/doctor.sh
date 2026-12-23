@@ -76,12 +76,20 @@ check_gh() {
     fail "gh is not installed or not on PATH"
     return
   fi
-  if ! limited gh auth status >/dev/null 2>&1; then
-    fail "gh is not logged in (run: gh auth login)"
+  local account=""
+  if limited gh auth status >/dev/null 2>&1; then
+    account="$(limited gh api user --jq .login 2>/dev/null | head -n 1)"
+  elif account="$(node --env-file-if-exists=.env -e '
+    const t = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || "";
+    if (!t) process.exit(1);
+    const { execFileSync } = require("node:child_process");
+    process.stdout.write(execFileSync("gh", ["api", "user", "--jq", ".login"], { env: { ...process.env, GH_TOKEN: t }, encoding: "utf8" }).trim());
+  ' 2>/dev/null)" && [ -n "$account" ]; then
+    :
+  else
+    fail "gh is not logged in (run: gh auth login or set GITHUB_TOKEN in .env)"
     return
   fi
-  local account
-  account="$(limited gh api user --jq .login 2>/dev/null | head -n 1)"
   ok "gh logged in as ${account:-an account (name lookup failed)}"
 }
 

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fencedUpdate, recordEvent } from "../shared/db.js";
-import { createGithub, labelFor } from "../shared/github.js";
+import { BASE_BRANCH, createGithub, labelFor } from "../shared/github.js";
 import { trimTrailingSlashes } from "../shared/sonar.js";
 import { runGit } from "./git.js";
 import { DEFAULT_BASE_REF } from "./worktree.js";
@@ -136,7 +136,7 @@ async function createPr({ task, issues, branch, commit, attempt, deps }) {
   const [template, stat] = await Promise.all([deps.readTemplate(), deps.diffStat({ commit, file: task.file })]);
   return deps.github.createDraftPr({
     repo: deps.repo,
-    base: "main",
+    base: BASE_BRANCH,
     head: branch,
     title: `Fix SonarQube issues in ${task.file}`,
     body: renderPrBody({ template, deps, task, issues, attempt, stat }),
