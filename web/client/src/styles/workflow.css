@@ -1,6 +1,6 @@
 /* Workflow map on the dashboard: the system as a fixed node graph. Dotted canvas, cards with ports,
    curved connectors; work travels along them while a night runs. */
-.wf-card { grid-column: 1 / -1; margin-bottom: 1rem; }
+.wf-card { margin-bottom: 1rem; }
 .wf-card .w-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .wf-status {
   display: inline-flex;

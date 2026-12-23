@@ -16,6 +16,7 @@ const StartShiftPage = onDemand(() => import('./pages/StartShiftPage').then((m) 
 const LiveNightPage = onDemand(() => import('./pages/LiveNightPage').then((m) => m.LiveNightPage));
 const TaskDetailPage = onDemand(() => import('./pages/TaskDetailPage').then((m) => m.TaskDetailPage));
 const PullRequestsPage = onDemand(() => import('./pages/PullRequestsPage').then((m) => m.PullRequestsPage));
+const WorkflowPage = onDemand(() => import('./pages/WorkflowPage').then((m) => m.WorkflowPage));
 const ReportsPage = onDemand(() => import('./pages/ReportsPage').then((m) => m.ReportsPage));
 const DeveloperModePage = onDemand(() => import('./pages/DeveloperModePage').then((m) => m.DeveloperModePage));
 const SettingsPage = onDemand(() => import('./pages/SettingsPage').then((m) => m.SettingsPage));
@@ -120,6 +121,14 @@ const AppRoutes: React.FC<{
           element={
             <RequireAuth>
               <PullRequestsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/workflow"
+          element={
+            <RequireAuth>
+              <WorkflowPage />
             </RequireAuth>
           }
         />

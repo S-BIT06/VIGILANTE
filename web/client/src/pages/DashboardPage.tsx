@@ -5,7 +5,6 @@ import { ExampleMorning } from '../components/dashboard/ExampleMorning';
 import { StatePanel } from '../components/ui/StatePanel';
 import { PageHead } from '../components/layout/PageHead';
 import { NightLog } from '../components/dashboard/NightLog';
-import { WorkflowMap } from '../components/dashboard/WorkflowMap';
 import { WorkerFace } from '../components/brand/WorkerFace';
 import { LimitsCard, NightsCard, WaitingCard, WeekTiles } from '../components/dashboard/Overview';
 import { PassRateCard, PullRequestCard, SpendCard } from '../components/dashboard/Widgets';
@@ -113,8 +112,6 @@ export const DashboardPage: React.FC = () => {
         <p role="status" className="notice">Couldn’t refresh, so this may be out of date.<button type="button" onClick={() => void reload()}>Try again</button></p>
       )}
       {!isLatest && pickedNight?.error && <p role="alert" className="notice">{pickedNight.error}</p>}
-
-      <WorkflowMap />
 
       {!latest || !shown ? (
         <FirstNight repoCount={data.repoCount} prescanStatus={data.prescanStatus} />

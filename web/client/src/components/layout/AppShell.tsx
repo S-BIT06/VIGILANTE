@@ -4,6 +4,7 @@ import {
   Bell,
   CircleHelp,
   FileText,
+  Workflow,
   FolderGit2,
   GitPullRequest,
   LayoutGrid,
@@ -43,6 +44,7 @@ const NAV: Array<{ to: string; label: string; icon: LucideIcon; also?: string[] 
   { to: '/dashboard', label: 'Dashboard', icon: LayoutGrid },
   { to: '/night-shifts', label: 'Night shifts', icon: MoonStar },
   { to: '/pull-requests', label: 'Pull requests', icon: GitPullRequest },
+  { to: '/workflow', label: 'Workflow', icon: Workflow },
   { to: '/reports', label: 'Morning brief', icon: FileText },
   { to: '/repositories', label: 'Repositories', icon: FolderGit2, also: ['/setup', '/prescan'] },
   { to: '/developer-mode', label: 'Developer mode', icon: Terminal },
@@ -56,7 +58,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   return <SignedInFrame>{children}</SignedInFrame>;
 };
 
-const DAILY = ['/dashboard', '/night-shifts', '/pull-requests', '/reports', '/repositories'];
+const DAILY = ['/dashboard', '/night-shifts', '/workflow', '/pull-requests', '/reports', '/repositories'];
 const TOOLS: Array<{ to: string; label: string; icon: LucideIcon }> = [
   { to: '/night-shifts/new', label: 'Start night shift', icon: MoonStar },
   { to: '/prescan', label: 'Pre-scan', icon: ScanSearch },
