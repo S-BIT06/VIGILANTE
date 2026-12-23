@@ -81,9 +81,9 @@ describe("docker-compose.yml", async () => {
     assert.match(services.postgres, /healthcheck:\n\s+test: \["CMD-SHELL", "pg_isready/);
   });
 
-  it("puts migrate, control, worker-a and worker-b under the night profile, and nothing else", () => {
-    assert.deepEqual(Object.keys(services).sort(), ["control", "migrate", "postgres", "worker-a", "worker-b"]);
-    for (const name of ["migrate", ...LONG_RUNNING]) {
+  it("puts migrate, control, worker-a, worker-b and the web app under the night profile, and nothing else", () => {
+    assert.deepEqual(Object.keys(services).sort(), ["control", "migrate", "postgres", "web", "worker-a", "worker-b"]);
+    for (const name of ["migrate", "web", ...LONG_RUNNING]) {
       assert.equal(value(services[name], "profiles"), '["night"]', name);
     }
   });
@@ -95,10 +95,11 @@ describe("docker-compose.yml", async () => {
     }
   });
 
-  it("gives every night service init, the env file, and a stop grace period for the worker's 60 s", () => {
+  it("gives every night service init, an optional env file, and a stop grace period for the worker's 60 s", () => {
     for (const name of ["migrate", ...LONG_RUNNING]) {
       assert.equal(value(services[name], "init"), "true", name);
-      assert.equal(value(services[name], "env_file"), ".env", name);
+      // A self-hosted install starts without .env: settings come from the dashboard.
+      assert.match(services[name], /env_file:\n\s+- path: \.env\n\s+required: false/, name);
     }
     for (const name of LONG_RUNNING) {
       assert.equal(value(services[name], "stop_grace_period"), "70s", name);
@@ -159,7 +160,7 @@ describe("docker-compose.yml", async () => {
     assert.doesNotMatch(text, /gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|squ_[a-z0-9]{20,}/);
     // The only password is the database's own, read from the environment with the same default as the postgres service.
     const passwords = [...text.matchAll(/\$\{POSTGRES_PASSWORD:-([^}]*)\}/g)].map((match) => match[1]);
-    assert.equal(passwords.length, 5, "the postgres service and the four night services");
+    assert.equal(passwords.length, 6, "the postgres service, the four night services and the web app");
     assert.ok(passwords.every((password) => password === passwords[0]), "one default everywhere");
   });
 });
@@ -219,7 +220,7 @@ describe("scripts/docker-entrypoint.sh", async () => {
   const text = await read("scripts/docker-entrypoint.sh");
 
   it("clones the target repository when the folder is not a checkout, installs in it, and execs the role", () => {
-    assert.match(text, /worker \| control \| migrate\) ;;/);
+    assert.match(text, /worker \| control \| migrate \| web\) ;;/);
     assert.match(text, /\[ ! -d "\$TARGET_REPO_DIR\/\.git" \]/);
     assert.match(text, /clone "https:\/\/github\.com\/\$GITHUB_REPO" "\$TARGET_REPO_DIR"/);
     assert.match(text, /npm ci --no-audit --no-fund/);

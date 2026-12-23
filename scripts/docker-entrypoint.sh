@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Entry point of the container (Dockerfile): docker-entrypoint.sh worker|control|migrate
+# Entry point of the container (Dockerfile): docker-entrypoint.sh worker|control|migrate|web
+#
+# With SETTINGS_FROM_DB=1 a worker or the control process takes its tokens and target from the
+# settings saved in the web app: scripts/supervise.js loads them and runs this script again.
+# The web role starts the web app (web/server), which serves the UI and its API.
 #
 # A worker or the control process first makes sure the target repository is checked out in
 # $TARGET_REPO_DIR (a named volume, so the checkout survives a restart): it clones
@@ -9,12 +13,12 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: docker-entrypoint.sh worker|control|migrate" >&2
+  echo "usage: docker-entrypoint.sh worker|control|migrate|web" >&2
 }
 
 ROLE="${1:-}"
 case "$ROLE" in
-  worker | control | migrate) ;;
+  worker | control | migrate | web) ;;
   *) usage; exit 2 ;;
 esac
 
@@ -43,6 +47,38 @@ prepare_target_checkout() {
     (cd "$TARGET_REPO_DIR" && npm ci --no-audit --no-fund)
   fi
 }
+
+# A self-hosted install needs no .env: a key that is not given is generated once, on the first start,
+# in the shared secrets volume (SECRETS_DIR), and every service reads the same one. ln is atomic, so
+# when several services start together exactly one key wins.
+secret_from_volume() {
+  local name="$1" dir="${SECRETS_DIR:-/data/secrets}"
+  [ -d "$dir" ] || return 0
+  if [ ! -s "$dir/$name" ]; then
+    local tmp
+    tmp="$(mktemp "$dir/.$name.XXXXXX")"
+    node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' > "$tmp"
+    chmod 600 "$tmp"
+    ln "$tmp" "$dir/$name" 2>/dev/null || true
+    rm -f "$tmp"
+  fi
+  cat "$dir/$name"
+}
+
+if [ "$ROLE" != "migrate" ]; then
+  if [ -z "${SETTINGS_KEY:-}" ]; then SETTINGS_KEY="$(secret_from_volume settings_key)"; export SETTINGS_KEY; fi
+fi
+
+if [ "$ROLE" = "web" ]; then
+  if [ -z "${SESSION_SECRET:-}" ]; then SESSION_SECRET="$(secret_from_volume web_session_secret)"; export SESSION_SECRET; fi
+  if [ -z "${ENCRYPTION_MASTER_KEY:-}" ]; then ENCRYPTION_MASTER_KEY="$(secret_from_volume web_encryption_key)"; export ENCRYPTION_MASTER_KEY; fi
+  cd /app/web/server
+  exec node dist/index.js
+fi
+
+if [ "${SETTINGS_FROM_DB:-0}" = "1" ] && [ "${SUPERVISED:-0}" != "1" ] && [ "$ROLE" != "migrate" ]; then
+  exec node /app/scripts/supervise.js "$ROLE"
+fi
 
 if [ "$ROLE" != "migrate" ]; then
   prepare_target_checkout

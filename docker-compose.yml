@@ -18,18 +18,21 @@ services:
       retries: 10
       start_period: 5s
 
-  # The night itself: `docker compose --profile night up -d --build`. Without the profile, only
-  # PostgreSQL starts. Each long-running service restarts by itself (after a crash, a kill or a
+  # The product: `docker compose --profile night up -d --build`, then open http://localhost:3001 and
+  # set everything up in the dashboard; no .env is needed. Without the profile, only PostgreSQL starts. Each long-running service restarts by itself (after a crash, a kill or a
   # reboot of the machine, once Docker is up), and waits for a healthy PostgreSQL and a finished
   # migration. stop_grace_period is the worker's 60 s grace period plus 10 s.
   migrate:
     profiles: ["night"]
+    # The one service that builds the image; every other service runs the same image.
     build: .
     image: sharik-layla:night
     command: ["migrate"]
     restart: on-failure
     init: true
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
     depends_on:
@@ -38,16 +41,22 @@ services:
 
   control:
     profiles: ["night"]
-    build: .
     image: sharik-layla:night
+    pull_policy: never   # built once, by the migrate service
     command: ["control"]
     restart: unless-stopped
     init: true
     stop_grace_period: 70s
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       WORKER_ID: control
+      # 1 (default): tokens, target and job come from the dashboard (scripts/supervise.js).
+      # 0: they come from .env, as on a server set up by hand.
+      SETTINGS_FROM_DB: ${SETTINGS_FROM_DB:-1}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
       TARGET_REPO_DIR: /data/target
       RUNS_DIR: /app/runs
       TIRION_HOME: /home/node/tirion-home
@@ -60,19 +69,26 @@ services:
       - ./runs:/app/runs
       - control_target:/data/target
       - control_tirion:/home/node/tirion-home
+      - app_secrets:/data/secrets
 
   worker-a:
     profiles: ["night"]
-    build: .
     image: sharik-layla:night
+    pull_policy: never   # built once, by the migrate service
     command: ["worker"]
     restart: unless-stopped
     init: true
     stop_grace_period: 70s
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       WORKER_ID: worker-a
+      # 1 (default): tokens, target and job come from the dashboard (scripts/supervise.js).
+      # 0: they come from .env, as on a server set up by hand.
+      SETTINGS_FROM_DB: ${SETTINGS_FROM_DB:-1}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
       TARGET_REPO_DIR: /data/target
       RUNS_DIR: /app/runs
       TIRION_HOME: /home/node/tirion-home
@@ -85,19 +101,26 @@ services:
       - ./runs:/app/runs
       - worker_a_target:/data/target
       - worker_a_tirion:/home/node/tirion-home
+      - app_secrets:/data/secrets
 
   worker-b:
     profiles: ["night"]
-    build: .
     image: sharik-layla:night
+    pull_policy: never   # built once, by the migrate service
     command: ["worker"]
     restart: unless-stopped
     init: true
     stop_grace_period: 70s
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       WORKER_ID: worker-b
+      # 1 (default): tokens, target and job come from the dashboard (scripts/supervise.js).
+      # 0: they come from .env, as on a server set up by hand.
+      SETTINGS_FROM_DB: ${SETTINGS_FROM_DB:-1}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
       TARGET_REPO_DIR: /data/target
       RUNS_DIR: /app/runs
       TIRION_HOME: /home/node/tirion-home
@@ -110,6 +133,46 @@ services:
       - ./runs:/app/runs
       - worker_b_target:/data/target
       - worker_b_tirion:/home/node/tirion-home
+      - app_secrets:/data/secrets
+
+  # The web app (web/): sign-in, Setup (tokens, repository, model), the pre-scan, starting and
+  # stopping a night, the live view, pull requests and the morning report. It writes the settings
+  # and the job to PostgreSQL; the control process and the workers pick them up by themselves.
+  web:
+    profiles: ["night"]
+    image: sharik-layla:night
+    pull_policy: never   # built once, by the migrate service
+    command: ["web"]
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      # local: no sign-in, the dashboard opens straight away (port bound to 127.0.0.1 below).
+      # accounts: sign-up and login, for a server others can reach.
+      AUTH_MODE: ${AUTH_MODE:-local}
+      BACKEND_DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
+      DATABASE_PATH: /data/web/vigilante.db
+      WEB_TARGET_DIR: /data/target
+      BACKEND_RUNS_DIR: /app/runs
+      APP_BASE_URL: ${WEB_BASE_URL:-http://localhost:3001}
+      API_BASE_URL: ${WEB_BASE_URL:-http://localhost:3001}
+      SESSION_SECRET: ${WEB_SESSION_SECRET:-}
+      ENCRYPTION_MASTER_KEY: ${WEB_ENCRYPTION_KEY:-}
+      OWNER_EMAILS: ${OWNER_EMAILS:-}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3001}:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./runs:/app/runs:ro
+      - web_data:/data/web
+      - web_target:/data/target
+      - app_secrets:/data/secrets
 
 volumes:
   sharik_layla_pgdata:
@@ -119,3 +182,7 @@ volumes:
   worker_a_tirion:
   worker_b_target:
   worker_b_tirion:
+  web_data:
+  web_target:
+  # Keys generated on the first start (settings key, web session and encryption keys).
+  app_secrets:
