@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Vigilante Engine â€” Option A Ubuntu VPS Bootstrap (22.04 / 24.04)
+# Vigilante Engine Ã¢â‚¬â€ Option A Ubuntu VPS Bootstrap (22.04 / 24.04)
 # Runs control + worker + PostgreSQL locally on VPS (127.0.0.1:5432) for 6h+ unattended execution.
 # Intended to be run as root (e.g., via `sudo bash bootstrap-ubuntu.sh`).
 
@@ -112,10 +112,17 @@ cp "$INSTALL_DIR/deploy/systemd/vigilante-chaos.service" /etc/systemd/system/
 cp "$INSTALL_DIR/deploy/systemd/vigilante-chaos.timer" /etc/systemd/system/
 systemctl daemon-reload
 
+for CAND in "/home/$VIGILANTE_USER/.local/bin/tirion" "/home/$VIGILANTE_USER/.tirion/bin/tirion"; do
+  if [ -x "$CAND" ] && [ ! -e /usr/local/bin/tirion ]; then
+    ln -s "$CAND" /usr/local/bin/tirion
+  fi
+done
+
 echo ""
 echo "== Bootstrap complete =="
 echo "Next steps on this VPS:"
-echo "  1. Install Tirion CLI if not yet installed, then run:"
+echo "  1. Install Tirion CLI as $VIGILANTE_USER (if not installed) & configure Vortex + GitHub CLI:"
+echo "       sudo -u $VIGILANTE_USER -H bash -c 'curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh'"
 echo "       sudo -u $VIGILANTE_USER -H tirion vortex setup"
 echo "       sudo -u $VIGILANTE_USER -H gh auth login"
 echo "  2. Edit $INSTALL_DIR/.env with SONAR_TOKEN, SONAR_ORGANIZATION, SONAR_PROJECT_KEY, GITHUB_TOKEN, GITHUB_REPO"
