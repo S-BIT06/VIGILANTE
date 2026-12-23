@@ -82,22 +82,3 @@ export async function readSettingsRow(pool) {
   if (rows.length === 0) return null;
   return { ...rows[0], version: Number(rows[0].version) };
 }
-
-/**
- * Replaces the settings and bumps the version, so every service restarts with them.
- * @param {import("./db.js").Queryable} pool
- * @param {Record<string, string>} values
- * @param {Buffer} key
- * @returns {Promise<number>} The new version.
- */
-export async function writeSettings(pool, values, key) {
-  const enc = encryptSettings(values, key);
-  const { rows } = await pool.query(
-    `INSERT INTO app_settings (id, version, ciphertext, iv, auth_tag) VALUES (1, 1, $1, $2, $3)
-     ON CONFLICT (id) DO UPDATE SET version = app_settings.version + 1, ciphertext = $1, iv = $2,
-       auth_tag = $3, updated_at = now()
-     RETURNING version`,
-    [enc.ciphertext, enc.iv, enc.authTag]
-  );
-  return Number(rows[0].version);
-}

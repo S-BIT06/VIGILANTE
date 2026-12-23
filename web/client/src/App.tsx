@@ -206,7 +206,7 @@ const AppFrame: React.FC = () => {
   );
 };
 
-export const App: React.FC = () => (
+const App: React.FC = () => (
   <BrowserRouter>
     <AuthProvider>
       <NightFeedProvider>

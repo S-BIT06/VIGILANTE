@@ -113,39 +113,3 @@ export async function fetchSonarSafeIssues(params: {
       });
     });
 }
-
-export async function checkSonarQualityGate(params: {
-  token: string;
-  projectKey: string;
-  branch?: string;
-}): Promise<'OK' | 'WARN' | 'ERROR' | 'NONE'> {
-  const url = new URL('https://sonarcloud.io/api/qualitygates/project_status');
-  url.searchParams.set('projectKey', params.projectKey);
-  if (params.branch) {
-    url.searchParams.set('branch', params.branch);
-  }
-  const res = await fetch(url.toString(), {
-    headers: authHeaders(params.token),
-  });
-  if (!res.ok) return 'NONE';
-  const data = (await res.json()) as { projectStatus?: { status?: 'OK' | 'WARN' | 'ERROR' } };
-  return data.projectStatus?.status ?? 'NONE';
-}
-
-export async function isSonarIssueGone(params: {
-  token: string;
-  issueKey: string;
-}): Promise<boolean> {
-  const url = new URL('https://sonarcloud.io/api/issues/search');
-  url.searchParams.set('issues', params.issueKey);
-  const res = await fetch(url.toString(), {
-    headers: authHeaders(params.token),
-  });
-  if (!res.ok) return false;
-  const data = (await res.json()) as {
-    issues?: Array<{ status?: string }>;
-  };
-  const issue = data.issues?.[0];
-  if (!issue) return true;
-  return issue.status === 'CLOSED' || issue.status === 'RESOLVED';
-}
