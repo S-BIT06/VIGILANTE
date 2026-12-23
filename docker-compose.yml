@@ -48,6 +48,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       WORKER_ID: control
+      # 1: tokens, target and job come from the web app (scripts/supervise.js), not from .env.
+      SETTINGS_FROM_DB: ${SETTINGS_FROM_DB:-0}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
       TARGET_REPO_DIR: /data/target
       RUNS_DIR: /app/runs
       TIRION_HOME: /home/node/tirion-home
@@ -73,6 +76,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       WORKER_ID: worker-a
+      # 1: tokens, target and job come from the web app (scripts/supervise.js), not from .env.
+      SETTINGS_FROM_DB: ${SETTINGS_FROM_DB:-0}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
       TARGET_REPO_DIR: /data/target
       RUNS_DIR: /app/runs
       TIRION_HOME: /home/node/tirion-home
@@ -98,6 +104,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       WORKER_ID: worker-b
+      # 1: tokens, target and job come from the web app (scripts/supervise.js), not from .env.
+      SETTINGS_FROM_DB: ${SETTINGS_FROM_DB:-0}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
       TARGET_REPO_DIR: /data/target
       RUNS_DIR: /app/runs
       TIRION_HOME: /home/node/tirion-home
@@ -111,6 +120,41 @@ services:
       - worker_b_target:/data/target
       - worker_b_tirion:/home/node/tirion-home
 
+  # The web app (web/): sign-in, Setup (tokens, repository, model), the pre-scan, starting and
+  # stopping a night, the live view, pull requests and the morning report. It writes the settings
+  # and the job to PostgreSQL; the control process and the workers pick them up by themselves.
+  web:
+    profiles: ["night"]
+    build: .
+    image: sharik-layla:night
+    command: ["web"]
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      BACKEND_DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
+      SETTINGS_KEY: ${SETTINGS_KEY:-}
+      DATABASE_PATH: /data/web/vigilante.db
+      WEB_TARGET_DIR: /data/target
+      BACKEND_RUNS_DIR: /app/runs
+      APP_BASE_URL: ${WEB_BASE_URL:-http://localhost:3001}
+      API_BASE_URL: ${WEB_BASE_URL:-http://localhost:3001}
+      SESSION_SECRET: ${WEB_SESSION_SECRET:-}
+      ENCRYPTION_MASTER_KEY: ${WEB_ENCRYPTION_KEY:-}
+      OWNER_EMAILS: ${OWNER_EMAILS:-}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3001}:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./runs:/app/runs:ro
+      - web_data:/data/web
+      - web_target:/data/target
+
 volumes:
   sharik_layla_pgdata:
   control_target:
@@ -119,3 +163,5 @@ volumes:
   worker_a_tirion:
   worker_b_target:
   worker_b_tirion:
+  web_data:
+  web_target:

@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Entry point of the container (Dockerfile): docker-entrypoint.sh worker|control|migrate
+# Entry point of the container (Dockerfile): docker-entrypoint.sh worker|control|migrate|web
+#
+# With SETTINGS_FROM_DB=1 a worker or the control process takes its tokens and target from the
+# settings saved in the web app: scripts/supervise.js loads them and runs this script again.
+# The web role starts the web app (web/server), which serves the UI and its API.
 #
 # A worker or the control process first makes sure the target repository is checked out in
 # $TARGET_REPO_DIR (a named volume, so the checkout survives a restart): it clones
@@ -9,12 +13,12 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: docker-entrypoint.sh worker|control|migrate" >&2
+  echo "usage: docker-entrypoint.sh worker|control|migrate|web" >&2
 }
 
 ROLE="${1:-}"
 case "$ROLE" in
-  worker | control | migrate) ;;
+  worker | control | migrate | web) ;;
   *) usage; exit 2 ;;
 esac
 
@@ -43,6 +47,15 @@ prepare_target_checkout() {
     (cd "$TARGET_REPO_DIR" && npm ci --no-audit --no-fund)
   fi
 }
+
+if [ "$ROLE" = "web" ]; then
+  cd /app/web/server
+  exec node dist/index.js
+fi
+
+if [ "${SETTINGS_FROM_DB:-0}" = "1" ] && [ "${SUPERVISED:-0}" != "1" ] && [ "$ROLE" != "migrate" ]; then
+  exec node /app/scripts/supervise.js "$ROLE"
+fi
 
 if [ "$ROLE" != "migrate" ]; then
   prepare_target_checkout

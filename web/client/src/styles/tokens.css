@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+/* Dark: Woodsmoke, black, Studio violet, Romantic Lavender, Coral Navy, grey, white.
+   Violet acts and reports, lavender asks for you, grey is skipped.
+   Light: stark white cards on off-white marble, beige and grey stone, warm gold.
+   In-between steps are chosen so text stays readable.
+   Cards are the main colour. Anything inset ("raise") is cut through to the page colour behind. */
+@theme {
+  --color-well: #0C0B13;
+  --color-panel: #1b1924;
+  --color-raise: #0C0B13;
+  --color-line: #383544;
+  --color-line-hi: #7C7C7C;
+  --color-ink: #FFFFFF;
+  --color-mute: #aeabb8;
+  --color-brand: #664EAE;
+  --color-brand-hi: #C4A8FF;
+  --color-on-brand: #ffffff;
+  --color-info: #ffffff;
+  --color-info-deep: #ffffff;
+  --color-coral: #C4A8FF;
+  --color-bad: #C4A8FF;
+  --color-warn: #C4A8FF;
+  --color-paper: #FFFFFF;
+  --color-on-paper: #0C0B13;
+  --color-on-paper-mute: #55525f;
+  --color-frame: #17151e;
+  --color-soft: #d6d3de;
+  --color-hover: #252330;
+  --color-lift: #302d3b;
+  --color-lift-hi: #3d3b45;
+  --color-hatch-a: #4c4958;
+  --color-hatch-b: #1d1b26;
+  --color-brand-dim: #565361;
+  --color-handled: #7C7C7C;
+  --color-fill: #664EAE;
+  --color-on-fill: #ffffff;
+  --color-peach: #4a3a72;      /* behind the 'not fixed' stripes */
+  --color-good: #d9d2ec;       /* passed, improved, added lines */
+  --color-skipped: #4c4a55;
+  --color-accent: #C4A8FF;     /* the owl */
+
+  --font-sans: "Poppins", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, Consolas, monospace;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.55;
+}
+
+/* Light theme: the same names, new values. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-well: #f7f7f6;
+  --color-panel: #FFFFFF;
+  --color-brand: #050606;
+  --color-on-brand: #ffffff;
+  --color-peach: #f4e6c6;
+  --color-skipped: #DBD8CC;
+  --color-accent: #C78F22;
+  --color-good: #3a4249;
+  --color-coral: #C78F22;
+  --color-raise: #f2f2f1;
+  --color-line: #DBD8CC;
+  --color-line-hi: #7b858e;
+  --color-ink: #050606;
+  --color-mute: #505a63;
+  --color-brand-hi: #755006;
+  --color-info: #66717b;
+  --color-bad: #7a5104;
+  --color-warn: #755006;
+  --color-paper: #050606;
+  --color-on-paper: #ffffff;
+  --color-on-paper-mute: #b9c1c8;
+  --color-frame: #DBD8CC;
+  --color-soft: #2b3136;
+  --color-hover: #ececeb;
+  --color-lift: #E8E8E8;
+  --color-lift-hi: #DBD8CC;
+  --color-hatch-a: #b4bcc3;
+  --color-hatch-b: #E8E8E8;
+  --color-brand-dim: #9FA9B2;
+  --color-handled: #87929c;
+  --color-fill: #1b1f22;
+  --color-on-fill: #ffffff;
+}
+
+:root {
+  --on-coral: #0C0B13;
+  --brand-hover: #765cc4;
+  --lead: linear-gradient(140deg, #7C3CA1, #664EAE 45%, #1A0554);
+  --on-lead: #ffffff;
+  --hero: linear-gradient(100deg, #1A0554, #664EAE 70%, #7C3CA1);
+  --backdrop: radial-gradient(circle at 50% 45%, #1A0554, #0C0B13 60%, #000000);
+  /* Finish. Lavender catches the edges, no trim. */
+  --edge: inset 0 1px 0 rgb(196 168 255 / 0.16), inset 0 0 0 1px rgb(196 168 255 / 0.04), 0 14px 30px -18px rgb(0 0 0 / 0.9);
+  --cut: inset 0 1px 3px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(196 168 255 / 0.03);
+  --hardware: inset 0 0 0 1px #383544;
+  --rim: 0 0 0 0 transparent;
+  --mark: var(--color-fill);
+  --on-mark: #ffffff;
+  --glow: #664EAE; --alert: #C4A8FF; --health: #ffffff; --moon: #ffffff; --beak: #664EAE; --owl: #ffffff;
+  --metal: inset 0 1px 0 rgb(255 255 255 / 0.25);
+  --page: radial-gradient(60rem 34rem at 100% 0, rgb(26 5 84 / 0.95), transparent), radial-gradient(44rem 34rem at 0 100%, rgb(124 60 161 / 0.2), transparent), #000000;
+}
+:root[data-theme='light'] {
+  --on-coral: #050606;
+  --brand-hover: #2b3136;
+  --lead: linear-gradient(140deg, #e3c990, #D6B678 45%, #C78F22);
+  --on-lead: #050606;
+  --hero: linear-gradient(100deg, #050606 40%, #2b3136);
+  --backdrop: radial-gradient(circle at 50% 45%, #2b3136, #050606 60%);
+  /* Finish. Polished white lifts off steel-veined marble, sovereign gold is the hardware. */
+  --edge: 0 0 0 1px rgb(80 90 99 / 0.11), 0 1px 2px rgb(5 6 6 / 0.06), 0 14px 30px -18px rgb(5 6 6 / 0.25);
+  --cut: inset 0 1px 2px rgb(5 6 6 / 0.09);
+  --hardware: 0 0 0 1px #D6B678, 0 10px 24px -16px rgb(5 6 6 / 0.3);
+  --rim: 0 0 0 1px #D6B678;
+  --mark: var(--color-brand);
+  --on-mark: #ffffff;
+  --glow: var(--color-fill); --alert: #D6B678; --health: #DBD8CC; --moon: #FFFFFF; --beak: #C78F22; --owl: #DBD8CC;
+  --metal: inset 0 1px 0 rgb(255 255 255 / 0.2);
+  --page: url('./marble.webp') top center / cover #f7f7f6;
+}
+
+@layer base {
+  :root:not([data-theme='light']) { color-scheme: dark; }
+  html { background: var(--color-well); scrollbar-color: var(--color-line-hi) transparent; }
+  body {
+    background: var(--color-well);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: color-mix(in srgb, var(--color-fill) 45%, transparent); }
+  :focus-visible { outline: 2px solid var(--color-brand-hi); outline-offset: 2px; }
+  button, summary, select, [type='checkbox'] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input:not([type='checkbox']), select, textarea { min-height: 2.75rem; }
+  :is(input:not([type='checkbox']), select, textarea) { border-color: var(--color-line-hi) !important; }
+  :is(input:not([type='checkbox']), select, textarea):focus { border-color: var(--color-brand-hi) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-fill) 35%, transparent); }
+  ::placeholder { color: var(--color-mute); opacity: 0.85; }
+  hr { border-color: var(--color-line); }
+  [type='checkbox'] { width: 1.0625rem; height: 1.0625rem; accent-color: var(--color-fill); flex-shrink: 0; }
+}
+
+@layer components {
+  .card { background: var(--color-panel); box-shadow: var(--edge); border-radius: 1.5rem; }
+  .card-in { background: var(--color-raise); border: 1px solid transparent; border-radius: 1rem; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1.125rem;
+    border-radius: 2rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 150ms ease, color 150ms ease, scale 320ms cubic-bezier(0.3, 1.7, 0.5, 1), box-shadow 220ms ease;
+  }
+  .btn:disabled { opacity: 0.5; }
+  .btn-primary { background: var(--color-brand); color: var(--color-on-brand); box-shadow: var(--metal); }
+  .btn-primary:disabled { background: var(--color-lift); color: var(--color-soft); box-shadow: none; opacity: 0.85; }
+  .btn-primary:hover:not(:disabled) { background: var(--brand-hover); }
+  .btn-quiet { background: var(--color-raise); color: var(--color-ink); }
+  .btn-quiet:hover:not(:disabled) { background: var(--color-hover); }
+  /* On the page background an inset button would vanish. */
+  :is(.page-head, .notice) .btn-quiet:not(:hover) { background: var(--color-panel); box-shadow: var(--hardware); }
+  .btn-stop { background: color-mix(in srgb, var(--color-coral) 16%, transparent); color: var(--color-bad); }
+  .btn-stop:hover:not(:disabled) { background: color-mix(in srgb, var(--color-coral) 28%, transparent); }
+  .btn-light { background: var(--color-paper); color: var(--color-on-paper); }
+  .btn-light:hover { background: color-mix(in srgb, var(--color-paper) 88%, var(--color-brand)); }
+
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    color: var(--color-ink);
+    transition: background-color 150ms ease, scale 320ms cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+  .icon-btn:hover { background: var(--color-panel); }
+
+  .page { width: 100%; padding: 0.25rem 0 3rem; }
+  .page-title {
+    font-size: clamp(1.375rem, 1.15rem + 0.6vw, 1.625rem);
+    font-weight: 500;
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .hatch { background-image: repeating-linear-gradient(-45deg, var(--color-hatch-a) 0 3px, var(--color-hatch-b) 3px 7px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

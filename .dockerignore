@@ -7,3 +7,7 @@ coverage
 .git
 .worktrees
 .tirion-build
+web/**/node_modules
+web/**/dist
+web/**/data
+web/**/*.db*

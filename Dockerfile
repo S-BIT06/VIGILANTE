@@ -1,5 +1,20 @@
-# SHARIK-LAYLA in a container: one image for the control process, the workers and the migration.
-# The role is the first argument of scripts/docker-entrypoint.sh (see docker-compose.yml, profile "night").
+# SHARIK-LAYLA in a container: one image for the control process, the workers, the migration and
+# the web app. The role is the first argument of scripts/docker-entrypoint.sh (see docker-compose.yml,
+# profile "night").
+
+# The web app (web/): built here, so the final image carries only its build and runtime packages.
+FROM node:22-bookworm-slim AS web-build
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /web
+COPY web/package.json web/package-lock.json web/tsconfig.base.json ./
+COPY web/shared/package.json shared/
+COPY web/server/package.json server/
+COPY web/client/package.json client/
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+
 FROM node:22-bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -17,7 +32,7 @@ RUN apt-get update \
 
 # The folders the compose file puts named volumes on. They are created here, owned by `node`, so a
 # new volume starts writable for the unprivileged user.
-RUN mkdir -p /app/runs /data/target /home/node/tirion-home \
+RUN mkdir -p /app/runs /data/target /data/web /home/node/tirion-home \
     && chown -R node:node /app /data /home/node
 
 USER node
@@ -38,6 +53,7 @@ COPY --chown=node:node config ./config
 COPY --chown=node:node prompts ./prompts
 COPY --chown=node:node db ./db
 COPY --chown=node:node scripts ./scripts
+COPY --from=web-build --chown=node:node /web /app/web
 
 # A checkout on Windows may have CRLF line ends, which bash cannot run.
 RUN sed -i 's/\r$//' scripts/*.sh
