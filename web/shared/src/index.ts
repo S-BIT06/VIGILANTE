@@ -31,23 +31,17 @@ export type PullRequestStatus = (typeof PR_STATUS_VALUES)[number];
 export const PASSWORD_LEVEL_VALUES = ['empty', 'weak', 'not_bad', 'strong'] as const;
 export type PasswordLevel = (typeof PASSWORD_LEVEL_VALUES)[number];
 
+/** The allow list of the backend (config/rules.json): the only rules a night may fix. */
 export const DEFAULT_SAFE_SONAR_RULES = [
-  'typescript:S1128', // Unused imports
-  'typescript:S1481', // Unused local variables
-  'typescript:S1854', // Dead stores
-  'typescript:S6582', // Prefer optional chaining
-  'typescript:S6557', // Prefer String#startsWith / endsWith
-  'javascript:S1128',
-  'javascript:S1481',
-  'javascript:S1854',
-  'python:S1481',
-  'python:S1128',
+  'javascript:S3504', // Variables should be declared with "let" or "const"
 ] as const;
 
+/** Models Tirion runs on the workers. Gemini pairs a cheap model with a stronger fallback. */
 export const DEFAULT_MODEL_CATALOG = [
-  { id: 'gpt-4o-mini', provider: 'openai', label: 'Omega Standard (GPT-4o Mini)', isDefault: true },
-  { id: 'claude-3-5-sonnet-latest', provider: 'anthropic', label: 'Claude 3.5 Sonnet', isDefault: false },
-  { id: 'gemini-2.5-flash', provider: 'gemini', label: 'Gemini 2.5 Flash', isDefault: false },
+  { id: 'gemini-3.5-flash-lite', provider: 'gemini', label: 'Gemini 3.5 Flash Lite (cheapest, falls back to Flash)', isDefault: true },
+  { id: 'gemini-3.5-flash', provider: 'gemini', label: 'Gemini 3.5 Flash', isDefault: false },
+  { id: 'claude-sonnet-5-6', provider: 'anthropic', label: 'Claude Sonnet 5.6', isDefault: false },
+  { id: 'gpt-4o-mini', provider: 'openai', label: 'GPT-4o Mini', isDefault: false },
 ] as const;
 
 export const gmailSchema = z
@@ -125,14 +119,8 @@ export interface PublicUser {
 }
 
 export interface PreScanCheckItem {
-  key:
-    | 'repository_access'
-    | 'sonarqube_token'
-    | 'model_key_quota'
-    | 'main_tests_pass'
-    | 'ci_enabled'
-    | 'branch_protection'
-    | 'workers_online';
+  /** The web app's own checks, or "backend_<label>" for a line of the servers' pre-scan. */
+  key: string;
   label: string;
   status: 'pass' | 'warning' | 'fail';
   detail: string;

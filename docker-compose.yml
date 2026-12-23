@@ -117,6 +117,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-sharik}:${POSTGRES_PASSWORD:-sharik_dev}@postgres:5432/${POSTGRES_DB:-sharik_layla}
       WORKER_ID: worker-b
+      # Standby: claims nothing while worker-a reports in, takes over when it goes silent (60 s).
+      # Empty (WORKER_B_STANDBY_FOR=) makes worker-b work alongside worker-a.
+      STANDBY_FOR: ${WORKER_B_STANDBY_FOR-worker-a}
       # 1 (default): tokens, target and job come from the dashboard (scripts/supervise.js).
       # 0: they come from .env, as on a server set up by hand.
       SETTINGS_FROM_DB: ${SETTINGS_FROM_DB:-1}

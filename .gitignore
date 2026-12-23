@@ -45,3 +45,6 @@ Thumbs.db
 # Tirion build session logs (session IDs are recorded in docs/build-log.md)
 .tirion-build/
 .omega-ref/
+
+# Written by scripts/two-machines.sh for one machine
+docker-compose.override.yml

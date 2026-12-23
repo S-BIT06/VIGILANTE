@@ -167,6 +167,35 @@ export async function heartbeat(pool, { taskId, ticket, workerId, leaseSeconds, 
 }
 
 /**
+ * Marks the worker as seen now, also while it holds no task (an idle primary must not look dead
+ * to its standby).
+ * @param {Queryable} pool
+ * @param {string} workerId
+ * @param {string} [host]
+ */
+export async function touchWorker(pool, workerId, host = os.hostname()) {
+  await pool.query(
+    `INSERT INTO workers (id, host, last_seen) VALUES ($1, $2, now())
+     ON CONFLICT (id) DO UPDATE SET last_seen = now()`,
+    [workerId, host]
+  );
+}
+
+/**
+ * Seconds since the worker was last seen, by the database's clock; null when it never was.
+ * @param {Queryable} pool
+ * @param {string} workerId
+ * @returns {Promise<number|null>}
+ */
+export async function workerSilentSec(pool, workerId) {
+  const { rows } = await pool.query(
+    "SELECT extract(epoch FROM now() - last_seen)::float8 AS age FROM workers WHERE id = $1",
+    [workerId]
+  );
+  return rows[0] ? Number(rows[0].age) : null;
+}
+
+/**
  * Updates a task only while the caller still holds the newest ticket.
  * @param {Queryable} pool
  * @param {{ taskId: string|number, ticket: string|number, fields: Record<string, string|number|null> }} args

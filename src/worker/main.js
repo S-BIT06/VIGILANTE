@@ -15,7 +15,9 @@ import {
   markCrashLoop,
   recordEvent,
   setJobStatus,
-  upsertWorker
+  touchWorker,
+  upsertWorker,
+  workerSilentSec
 } from "../shared/db.js";
 import { createGithub } from "../shared/github.js";
 import { createLogger } from "../shared/logger.js";
@@ -59,6 +61,9 @@ export const LOG_HEARTBEAT_MS = 5 * 60_000;
  * @property {(task: import("../shared/db.js").TaskRow, control: { shouldStop: () => Promise<boolean> }) => Promise<import("./runTask.js").RunTaskResult>} processTask
  * @property {(ms: number) => Promise<void>} sleep
  * @property {{ taskId: string|null }} activity What the worker is doing, for the log heartbeat.
+ * @property {() => Promise<void>} [touch] Marks this worker as seen, also while idle.
+ * @property {{ primary: string, afterSec: number, pollMs: number, primarySilentSec: () => Promise<number|null> }} [standby]
+ *   Set on a standby worker: it claims nothing while the primary was seen within afterSec.
  */
 
 /**
@@ -127,9 +132,30 @@ async function handleClaim(deps, task) {
  * @returns {Promise<string>} Why the loop ended: "sigterm", "budget", "job_stopped", "job_finished" or "job_missing".
  */
 export async function runWorkerLoop(deps) {
+  /** True while this standby worker is holding back because its primary is alive. */
+  let standing = false;
   while (!deps.stopSignal.aborted) {
     const reason = await jobStopReason(deps);
     if (reason) return reason;
+    await deps.touch?.();
+    if (deps.standby) {
+      const silent = await deps.standby.primarySilentSec();
+      const primaryAlive = silent !== null && silent < deps.standby.afterSec;
+      if (primaryAlive) {
+        if (!standing) {
+          standing = true;
+          await deps.recordEvent("standby", { primary: deps.standby.primary });
+          deps.log.info("standby: the primary worker is alive, not claiming", { primary: deps.standby.primary });
+        }
+        await deps.sleep(deps.standby.pollMs);
+        continue;
+      }
+      if (standing) {
+        standing = false;
+        await deps.recordEvent("failover", { primary: deps.standby.primary, silentSec: silent === null ? null : Math.round(silent) });
+        deps.log.warn("failover: the primary worker is silent, taking over", { primary: deps.standby.primary, silentSec: silent });
+      }
+    }
     const task = await deps.claimTask();
     if (task) {
       await handleClaim(deps, task);
@@ -233,6 +259,17 @@ export async function runWorker({ config, pool, logger, stopSignal }) {
       jobSpend: () => jobSpend(pool, jobId),
       stopJob: (reason) => setJobStatus(pool, jobId, "stopped", reason),
       claimTask: () => claimTask(pool, { jobId, workerId: config.workerId, leaseSeconds: config.leaseSeconds }),
+      touch: () => touchWorker(pool, config.workerId),
+      ...(config.standbyFor
+        ? {
+            standby: {
+              primary: config.standbyFor,
+              afterSec: config.standbyAfterSec,
+              pollMs: 10_000,
+              primarySilentSec: () => workerSilentSec(pool, /** @type {string} */ (config.standbyFor))
+            }
+          }
+        : {}),
       markCrashLoop: (task) => markCrashLoop(pool, task),
       recordEvent: (kind, detail, task) =>
         recordEvent(pool, { jobId, taskId: task?.id ?? null, ticket: task?.ticket ?? null, worker: config.workerId, kind, detail }),

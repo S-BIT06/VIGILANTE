@@ -88,6 +88,42 @@ describe("worker/main: the claim loop", () => {
     assert.equal(t.deps.activity.taskId, null);
   });
 
+  it("as a standby, claims nothing while the primary is alive", async () => {
+    const t = loopDeps({ tasks: [task(1, "7")] });
+    let claimed = false;
+    Object.assign(t.deps, {
+      claimTask: async () => { claimed = true; return null; },
+      standby: { primary: "worker-a", afterSec: 60, pollMs: 10_000, primarySilentSec: async () => 5 }
+    });
+    await runWorkerLoop(t.deps);
+    assert.equal(claimed, false);
+    assert.deepEqual(t.record.filter(([kind]) => kind === "sleep"), [["sleep", 10_000]]);
+    assert.deepEqual(t.record.filter(([kind]) => kind === "event").map(([, e]) => e.kind), ["standby"]);
+  });
+
+  it("as a standby, records a failover and takes over the work once the primary is silent", async () => {
+    const t = loopDeps({ tasks: [task(1, "7")] });
+    const silences = [5, 75];
+    let sleeps = 0;
+    Object.assign(t.deps, {
+      standby: { primary: "worker-a", afterSec: 60, pollMs: 10_000, primarySilentSec: async () => silences.shift() ?? 75 },
+      sleep: async (/** @type {number} */ ms) => {
+        t.record.push(["sleep", ms]);
+        if (++sleeps === 2) t.stop.abort();
+      }
+    });
+    await runWorkerLoop(t.deps);
+    assert.deepEqual(t.record.filter(([kind]) => kind === "event").map(([, e]) => e.kind), ["standby", "failover", "claim"]);
+    assert.ok(t.record.some(([kind, id]) => kind === "processTask" && id === "7"));
+  });
+
+  it("as a standby, works when the primary was never seen", async () => {
+    const t = loopDeps({ tasks: [task(1, "7")] });
+    Object.assign(t.deps, { standby: { primary: "worker-a", afterSec: 60, pollMs: 10_000, primarySilentSec: async () => null } });
+    await runWorkerLoop(t.deps);
+    assert.ok(t.record.some(([kind, id]) => kind === "processTask" && id === "7"));
+  });
+
   it("parks a task claimed more than maxClaims times as a crash loop, and does not run it", async () => {
     const t = loopDeps({ tasks: [task(4)] });
     await runWorkerLoop(t.deps);

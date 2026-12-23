@@ -9,6 +9,7 @@ const PAGES: Array<[string, string]> = [
   ['Start night shift', '/night-shifts/new'],
   ['Night shifts', '/night-shifts'],
   ['Pull requests', '/pull-requests'],
+  ['Workflow', '/workflow'],
   ['Morning brief', '/reports'],
   ['Repositories', '/repositories'],
   ['Pre-scan', '/prescan'],

@@ -4,13 +4,11 @@ import { buildApp } from './app.js';
 
 async function main() {
   const { db } = createDatabase(config.databasePath);
-  const { app, omega } = await buildApp(db);
+  const { app, engine } = await buildApp(db);
 
-  // Resume any shifts interrupted by prior shutdown/crash without repeating completed tasks
-  const resumed = await omega.resumeInterruptedShifts();
-  if (resumed.length > 0) {
-    console.info(`[Omega] Resumed ${resumed.length} interrupted night shift(s).`);
-  }
+  // Mirror the backend's jobs, tasks, events and workers into the app. The backend resumes its own
+  // work after a restart (Omega checkpoints, leases), so the web app has nothing to resume.
+  await engine.resumeInterruptedShifts();
 
   await app.listen({ port: config.port, host: '0.0.0.0' });
   console.info(`Vigilante server listening on http://localhost:${config.port}`);

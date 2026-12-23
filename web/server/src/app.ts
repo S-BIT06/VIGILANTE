@@ -8,8 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { VigilanteDb } from './db/index.js';
 import { config } from './config.js';
-import { OmegaEngine, type OmegaWorkerDeps } from './worker/omega.js';
+import { BackendEngine } from './bridge/engine.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerLocalOwner } from './security/localOwner.js';
 import { registerRepositoryRoutes } from './routes/repositories.js';
 import { registerPreScanRoutes } from './routes/prescan.js';
 import { registerShiftRoutes } from './routes/shifts.js';
@@ -18,12 +19,10 @@ import { registerReportRoutes } from './routes/reports.js';
 import { registerDeveloperModeRoutes } from './routes/developerMode.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 
-export async function buildApp(
-  db: VigilanteDb,
-  workerDeps?: Partial<OmegaWorkerDeps>,
-) {
+export async function buildApp(db: VigilanteDb) {
   const app = Fastify({ logger: false });
-  const omega = new OmegaEngine(db, workerDeps);
+  // Night shifts run on the SHARIK-LAYLA backend (Omega agents + Tirion on the workers); this mirrors them.
+  const engine = new BackendEngine(db);
 
   await app.register(cookie, {
     secret: config.sessionSecret,
@@ -40,10 +39,11 @@ export async function buildApp(
 
   app.get('/api/health', async () => ({ ok: true }));
 
+  registerLocalOwner(app, db);
   registerAuthRoutes(app, db);
   registerRepositoryRoutes(app, db);
   registerPreScanRoutes(app, db);
-  registerShiftRoutes(app, db, omega);
+  registerShiftRoutes(app, db, engine);
   registerPullRequestRoutes(app, db);
   registerReportRoutes(app, db);
   registerDeveloperModeRoutes(app, db);
@@ -65,5 +65,5 @@ export async function buildApp(
     });
   }
 
-  return { app, omega };
+  return { app, engine };
 }

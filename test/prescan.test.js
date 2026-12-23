@@ -246,6 +246,22 @@ describe("control/prescan with a database", { skip }, () => {
     assert.equal((await jobs()).length, 1, "a warning does not block the job");
   });
 
+  it("passes the Actions check from workflow runs when the token cannot read the Actions settings", async () => {
+    await addTwoWorkers();
+    const result = await submit(["bot/async", "--repo-dir", repoDir], { gh: { FAKE_GH_ACTIONS: "403", FAKE_GH_RUNS: '{"total_count":4}' } });
+    assert.equal(result.code, EXIT_OK);
+    assert.match(result.out, /^PASS {2}GitHub Actions is enabled on the fork: workflows have run/m);
+    assert.equal((await jobs()).length, 1);
+  });
+
+  it("only warns about Actions when the token can read neither the settings nor the runs", async () => {
+    await addTwoWorkers();
+    const result = await submit(["bot/async", "--repo-dir", repoDir], { gh: { FAKE_GH_ACTIONS: "403" } });
+    assert.equal(result.code, EXIT_OK);
+    assert.match(result.out, /^WARN {2}GitHub Actions is enabled on the fork: the token cannot read the Actions settings/m);
+    assert.equal((await jobs()).length, 1, "a warning does not block the job");
+  });
+
   /** @type {Array<[string, Parameters<typeof submit>[1], RegExp]>} */
   const failures = [
     ["no worker is online", {}, /^FAIL {2}Workers online: none seen in the last 60 s/m],

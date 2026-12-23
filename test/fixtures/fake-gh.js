@@ -7,7 +7,8 @@
 //   FAKE_GH_LOGIN          answer to `gh api user` (default "bot")
 //   FAKE_GH_PRS            answer to `gh pr list` (default "[]")
 //   FAKE_GH_REPO_API       answer to `gh api repos/<r>` (default: push allowed)
-//   FAKE_GH_ACTIONS        answer to `gh api repos/<r>/actions/permissions` (default: enabled)
+//   FAKE_GH_ACTIONS        answer to `gh api repos/<r>/actions/permissions` (default: enabled); "403": refused
+//   FAKE_GH_RUNS           answer to `gh api repos/<r>/actions/runs...` (default: refused with 403)
 //   FAKE_GH_NO_WORKFLOW    when set, `gh api repos/<r>/contents/...` fails with 404
 //   FAKE_GH_PR_URL         answer to `gh pr create`
 //   FAKE_GH_FAIL           "<command> <subcommand>" that must fail, for example "pr create"
@@ -101,7 +102,18 @@ const answers = {
  * @returns {string}
  */
 function repoApi(apiPath) {
-  if (apiPath.includes("/actions/permissions")) return env.FAKE_GH_ACTIONS ?? '{"enabled":true,"allowed_actions":"all"}';
+  if (apiPath.includes("/actions/permissions")) {
+    if (env.FAKE_GH_ACTIONS === "403") {
+      process.stderr.write("gh: Resource not accessible by personal access token (HTTP 403)\n");
+      process.exit(1);
+    }
+    return env.FAKE_GH_ACTIONS ?? '{"enabled":true,"allowed_actions":"all"}';
+  }
+  if (apiPath.includes("/actions/runs")) {
+    if (env.FAKE_GH_RUNS) return env.FAKE_GH_RUNS;
+    process.stderr.write("gh: Resource not accessible by personal access token (HTTP 403)\n");
+    process.exit(1);
+  }
   if (apiPath.includes("/contents/")) {
     if (!env.FAKE_GH_NO_WORKFLOW) return '{"type":"file","name":"sonar.yml"}';
     process.stderr.write("gh: Not Found (HTTP 404)\n");

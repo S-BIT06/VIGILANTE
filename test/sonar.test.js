@@ -181,6 +181,21 @@ describe("shared/sonar other endpoints", () => {
     assert.equal(calls[0].url.searchParams.get("branch"), "fix/x");
   });
 
+  it("reads a short-lived branch's analysis from the branch list, as SonarQube Cloud lists no analyses for it", async () => {
+    const { fetch, calls } = createFakeFetch((url) =>
+      url.pathname === "/api/project_analyses/search"
+        ? json({ errors: [{ msg: "Branch 'fix/x' is not of type LONG" }] }, 400)
+        : json({ branches: [
+            { name: "main", isMain: true, analysisDate: "2026-12-23T05:22:00+0000", commit: { sha: "aaa" } },
+            { name: "fix/x", isMain: false, type: "SHORT", branchId: "b1", analysisDate: "2026-12-23T12:11:39+0000", commit: { sha: "e67e6b9" } }
+          ] }));
+    const { client } = makeClient(fetch);
+
+    assert.deepEqual(await client.projectAnalyses({ projectKey: "p", branch: "fix/x" }), [{ key: "b1", date: "2026-12-23T12:11:39+0000", revision: "e67e6b9" }]);
+    assert.deepEqual(calls.map((c) => c.url.pathname), ["/api/project_analyses/search", "/api/project_branches/list"]);
+    assert.deepEqual(await client.projectAnalyses({ projectKey: "p", branch: "fix/unseen" }), []);
+  });
+
   it("returns an empty list when a project has no analyses", async () => {
     const { fetch } = createFakeFetch(() => json({}));
     const { client } = makeClient(fetch);

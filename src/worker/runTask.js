@@ -190,7 +190,7 @@ async function afterExecute(ctx, result) {
     case "skipped":
       return finish(ctx, { status: "skipped", reason: result.reason });
     case "retryable":
-      return pause(ctx, result.reason);
+      return pause(ctx, result.reason, "error" in result ? result.error : undefined);
     default:
       return afterFailedExecute(ctx, result);
   }
@@ -291,7 +291,7 @@ async function verifyStage(ctx) {
     commit,
     worktreeDir: /** @type {string} */ (state.worktreeDir)
   });
-  if (result.result === "retryable") return pause(ctx, result.reason);
+  if (result.result === "retryable") return pause(ctx, result.reason, "error" in result ? result.error : undefined);
   if (result.result === "pass") return afterPass(ctx);
   state.worktreeDir = null;
   if (result.reason === "fenced") return abandon(ctx, "verify");

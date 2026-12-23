@@ -20,7 +20,7 @@ import {
   sessions,
   users,
 } from '../db/schema.js';
-import { config } from '../config.js';
+import { config, emailDelivery } from '../config.js';
 import { encryptSecret, hashToken, randomToken } from '../security/crypto.js';
 import { hashPassword, isPasswordAcceptable, verifyPassword } from '../security/password.js';
 import {
@@ -201,6 +201,16 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
         return reply.status(400).send({ error: strength.reason });
       }
 
+      // No mail server in production (a self-hosted install): the first account on a fresh install
+      // is its owner, and OWNER_EMAILS may name more. They are verified at once; nobody else may sign up.
+      const ownerSignup = config.isProd && !emailDelivery();
+      if (ownerSignup) {
+        const anyUser = await db.select({ id: users.id }).from(users).limit(1);
+        if (anyUser.length > 0 && !config.ownerEmails.includes(email)) {
+          return reply.status(403).send({ error: 'Sign-ups are closed on this server. Ask its owner for access.' });
+        }
+      }
+
       const existing = await db
         .select()
         .from(users)
@@ -224,6 +234,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
         email,
         passwordHash,
         displayName: displayName || email.split('@')[0],
+        gmailVerifiedAt: ownerSignup ? now : null,
         createdAt: now,
       });
 
@@ -231,6 +242,10 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
         userId,
         updatedAt: now,
       });
+
+      if (ownerSignup) {
+        return reply.status(201).send({ message: 'Your account is ready. Sign in with your Gmail address and password.' });
+      }
 
       const rawVerifyToken = randomToken(32);
       const verifyExpires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -348,6 +363,11 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
         globalStatus,
       });
     },
+  );
+
+  // What the sign-in pages may offer: GitHub OAuth only when this server has an OAuth app.
+  app.get('/api/auth/options', async (_request, reply) =>
+    reply.send({ githubOAuth: Boolean(config.githubClientId && config.githubClientSecret) }),
   );
 
   app.get('/api/auth/github', async (_request, reply) => {

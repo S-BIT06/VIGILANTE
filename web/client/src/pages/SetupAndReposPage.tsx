@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { shortDate } from '../lib/nightShift';
 import { ruleLanguage, ruleMeaning } from '../lib/rules';
 import { StatePanel } from '../components/ui/StatePanel';
+import { useGithubOAuth } from '../lib/useGithubOAuth';
 
 interface RepoRecord {
   id: string;
@@ -17,6 +18,7 @@ interface RepoRecord {
   fullName: string;
   selectedBranch: string;
   sonarProjectKey: string | null;
+  sonarOrg: string | null;
   allowedRules: string[];
   excludedPaths: string[];
   isDefaultFromGithub: boolean;
@@ -86,6 +88,7 @@ const RepoSummary: React.FC<{
 };
 
 export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = ({ mode }) => {
+  const githubOAuth = useGithubOAuth();
   const { user, refreshSession } = useAuth();
   const navigate = useNavigate();
 
@@ -109,6 +112,7 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
   const [lastScan, setLastScan] = useState<{ status: string; createdAt: string } | null>(null);
   const [sonarToken, setSonarToken] = useState('');
   const [sonarProjectKey, setSonarProjectKey] = useState('');
+  const [sonarOrg, setSonarOrg] = useState('');
   const [ownerInput, setOwnerInput] = useState('');
   const [repoInput, setRepoInput] = useState('');
   const [branchInput, setBranchInput] = useState('main');
@@ -159,6 +163,7 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
         setRepoInput(primary.githubName);
         setBranchInput(primary.selectedBranch);
         setSonarProjectKey(primary.sonarProjectKey || '');
+        setSonarOrg(primary.sonarOrg || '');
       } else if (ghRes.repos?.[0]) {
         setOwnerInput(ghRes.repos[0].owner);
         setRepoInput(ghRes.repos[0].name);
@@ -232,6 +237,7 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
             githubName: repoInput,
             selectedBranch: branchInput,
             sonarProjectKey: sonarProjectKey || null,
+            sonarOrg: sonarOrg || null,
           }),
         });
       } else {
@@ -243,6 +249,7 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
             selectedBranch: branchInput,
             defaultBranch: branchInput,
             sonarProjectKey: sonarProjectKey || undefined,
+            sonarOrg: sonarOrg || undefined,
             allowedRules: [...DEFAULT_SAFE_SONAR_RULES],
             isDefaultFromGithub:
               Boolean(user?.defaultGithubOwner) &&
@@ -386,13 +393,15 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
               </p>
 
               <div className="mt-4 flex flex-wrap gap-3">
-                <a
-                  href="/api/auth/github"
-                  className="btn btn-quiet inline-flex"
-                >
-                  <Github className="h-4 w-4 text-brand-hi" />
-                  {integrations?.github.connected ? 'Reconnect via GitHub OAuth' : 'Connect GitHub'}
-                </a>
+                {githubOAuth && (
+                  <a
+                    href="/api/auth/github"
+                    className="btn btn-quiet inline-flex"
+                  >
+                    <Github className="h-4 w-4 text-brand-hi" />
+                    {integrations?.github.connected ? 'Reconnect via GitHub OAuth' : 'Connect GitHub'}
+                  </a>
+                )}
                 {mode === 'setup' && integrations?.github.connected && (
                   <button
                     type="button"
@@ -406,7 +415,7 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
 
               <form onSubmit={handleSaveGithubToken} className="mt-5 border-t border-line pt-4">
                 <label htmlFor="gh-pat" className="block text-xs text-mute">
-                  Or paste a fine-grained GitHub token
+                  {githubOAuth ? 'Or paste a fine-grained GitHub token' : 'Paste a fine-grained GitHub token'}
                 </label>
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                   <input
@@ -425,6 +434,13 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
                     Save token
                   </button>
                 </div>
+                <p className="mt-2 text-xs leading-relaxed text-mute">
+                  Create it at github.com → Settings → Developer settings → Fine-grained tokens. Repository
+                  access: only your fork of the target. Permissions: <strong>Contents</strong>,{' '}
+                  <strong>Pull requests</strong> and <strong>Issues</strong>, all read and write (Issues is for
+                  the label on each pull request). The night pushes fix branches to your fork and opens pull
+                  requests there; it never merges.
+                </p>
               </form>
             </section>
           )}
@@ -493,6 +509,18 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
                     </button>
                   )}
                 </div>
+                <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-mute">
+                  <li>Token: SonarQube Cloud → My Account → Security → Generate token.</li>
+                  <li>
+                    In the project, turn <strong>Automatic Analysis off</strong> (Administration → Analysis
+                    Method): the night analyses each fix branch from GitHub Actions and waits for that exact
+                    commit.
+                  </li>
+                  <li>
+                    The repository needs <code>.github/workflows/sonar.yml</code> and a <code>SONAR_TOKEN</code>{' '}
+                    Actions secret. The pre-scan tells you if either is missing.
+                  </li>
+                </ul>
               </form>
             </section>
           )}
@@ -600,6 +628,23 @@ export const SetupAndReposPage: React.FC<{ mode: 'setup' | 'repositories' }> = (
                     placeholder={`${ownerInput || 'owner'}_${repoInput || 'repo'}`}
                     className="mt-1.5 w-full border border-line bg-well px-3.5 py-2 text-sm text-ink focus:border-brand focus:outline-none rounded-xl"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="repo-sonar-org" className="block text-xs text-mute">
+                    SonarQube organization key
+                  </label>
+                  <input
+                    id="repo-sonar-org"
+                    type="text"
+                    value={sonarOrg}
+                    onChange={(e) => setSonarOrg(e.target.value)}
+                    placeholder={ownerInput || 'your-organization'}
+                    className="mt-1.5 w-full border border-line bg-well px-3.5 py-2 text-sm text-ink focus:border-brand focus:outline-none rounded-xl"
+                  />
+                  <p className="mt-1 text-xs text-mute">
+                    Shown in SonarQube Cloud under your organization's name. Leave empty to use the repository owner.
+                  </p>
                 </div>
 
                 <div className="flex gap-2">

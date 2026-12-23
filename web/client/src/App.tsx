@@ -10,24 +10,20 @@ import { onDemand, preloadPages } from './lib/onDemand';
 import { StatePanel } from './components/ui/StatePanel';
 
 // The dashboard comes with the app. Other pages load on demand, and quietly in the background once it is up.
-const SignupPage = onDemand(() => import('./pages/SignupPage').then((m) => m.SignupPage));
-const LoginPage = onDemand(() => import('./pages/LoginPage').then((m) => m.LoginPage));
-const VerifyEmailPage = onDemand(() => import('./pages/AuthFlowPages').then((m) => m.VerifyEmailPage));
-const ForgotPasswordPage = onDemand(() => import('./pages/AuthFlowPages').then((m) => m.ForgotPasswordPage));
-const ResetPasswordPage = onDemand(() => import('./pages/AuthFlowPages').then((m) => m.ResetPasswordPage));
 const SetupAndReposPage = onDemand(() => import('./pages/SetupAndReposPage').then((m) => m.SetupAndReposPage));
 const PreScanPage = onDemand(() => import('./pages/PreScanPage').then((m) => m.PreScanPage));
 const StartShiftPage = onDemand(() => import('./pages/StartShiftPage').then((m) => m.StartShiftPage));
 const LiveNightPage = onDemand(() => import('./pages/LiveNightPage').then((m) => m.LiveNightPage));
 const TaskDetailPage = onDemand(() => import('./pages/TaskDetailPage').then((m) => m.TaskDetailPage));
 const PullRequestsPage = onDemand(() => import('./pages/PullRequestsPage').then((m) => m.PullRequestsPage));
+const WorkflowPage = onDemand(() => import('./pages/WorkflowPage').then((m) => m.WorkflowPage));
 const ReportsPage = onDemand(() => import('./pages/ReportsPage').then((m) => m.ReportsPage));
 const DeveloperModePage = onDemand(() => import('./pages/DeveloperModePage').then((m) => m.DeveloperModePage));
 const SettingsPage = onDemand(() => import('./pages/SettingsPage').then((m) => m.SettingsPage));
 const HelpPage = onDemand(() => import('./pages/HelpPage').then((m) => m.HelpPage));
 
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, refreshSession } = useAuth();
   if (loading) {
     return (
       <div className="page">
@@ -36,7 +32,12 @@ const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     );
   }
   if (!user) {
-    return <Navigate to="/login" replace />;
+    // No sign-in on a self-hosted install: the server gives this browser the owner's session.
+    return (
+      <div className="page">
+        <StatePanel error="Can't reach the Vigilante server. Is it running (docker compose --profile night up -d)?" onRetry={() => void refreshSession()} />
+      </div>
+    );
   }
   return <>{children}</>;
 };
@@ -48,13 +49,8 @@ const AppRoutes: React.FC<{
     <RouteTransition>
       <Suspense fallback={<div className="page" />}>
       <Routes>
-        {/* Landing page is set aside (kept in pages/LandingPage.tsx); the dashboard is home. */}
+        {/* No landing page and no sign-in: the dashboard is home. */}
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         <Route
           path="/dashboard"
@@ -125,6 +121,14 @@ const AppRoutes: React.FC<{
           element={
             <RequireAuth>
               <PullRequestsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/workflow"
+          element={
+            <RequireAuth>
+              <WorkflowPage />
             </RequireAuth>
           }
         />

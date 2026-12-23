@@ -31,14 +31,14 @@ export function setAuthCookies(
   reply.setCookie(SESSION_COOKIE_NAME, rawSessionToken, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.isProd,
+    secure: config.secureCookies,
     path: '/',
     maxAge,
   });
   reply.setCookie(CSRF_COOKIE_NAME, csrfToken, {
     httpOnly: false,
     sameSite: 'lax',
-    secure: config.isProd,
+    secure: config.secureCookies,
     path: '/',
     maxAge,
   });
