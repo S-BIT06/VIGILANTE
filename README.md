@@ -21,6 +21,7 @@ Vigilante plans work from SonarQube Cloud, hands each fix to **Tirion** (Sonar's
 - [The dashboard](#the-dashboard)
 - [Tonight's run (evidence)](#tonights-run-evidence)
 - [Safety and quality rules](#safety-and-quality-rules)
+- [AI tools used](#ai-tools-used)
 - [Testing](#testing)
 - [Repository layout](#repository-layout)
 - [Known limits](#known-limits)
@@ -168,7 +169,20 @@ The live feed reconnects by itself after a dropped connection, a sleeping laptop
 
 > Run in progress at the time of writing. Final numbers, the event log and the morning report will be added under `docs/evidence/` when the window closes.
 
-**Timeline so far**
+**This was not six unattended hours.** The job ran for its whole window, but people stepped in during it. Every intervention is listed below, so the unattended time can be worked out from it. The report's "longest unattended stretch" only looks for outages of the control machine, so it does not subtract these.
+
+**Interventions by people during the window (IST)**
+
+| Time | What we did |
+|---|---|
+| 17:15–18:02 | Changed the permissions of the GitHub token three times |
+| 17:40 and 17:52 | Redeployed control and the workers: standby mode, then the SonarQube branch fix |
+| 17:57–18:06 | Put tasks that had stopped on the token errors back to work, with SQL updates of their rows in `tasks` (status, lease, and the claim count of tasks 1 and 2). Their fixes were already verified |
+| 18:41–18:44 | First pull-the-plug test: stopped the worker machine, then started it again |
+| 19:03 | Pushed the seeded issues to the fork (below) |
+| 20:58 | Pushed a change to four more files of the fork, for the recorded pull-the-plug test |
+
+**Timeline**
 
 | Time (IST) | Event |
 |---|---|
@@ -182,7 +196,7 @@ The live feed reconnects by itself after a dropped connection, a sleeping laptop
 | ~19:00 | All 27 planned tasks done: 27 verified PRs. Cost about $0.43 |
 | 19:30 | Hourly plan picks up newly seeded issues (see below) |
 
-**Seeded issues, disclosed.** The first plan ran out of safe work after about two hours. To give the rest of the window real work, we turned 32 `const`/`let` declarations in the fork's `lib/` back into `var` (commit `ec3c0e2`, *"seed var declarations for the Vigilante demo night"*). Lint stayed clean and all 703 tests passed. SonarQube flagged 11 of them, and the hourly planner picks up the ones in files not already handled. Everything else in the log is unmodified.
+**Seeded issues, disclosed.** The first plan ran out of safe work after about two hours. To give the rest of the window real work, we turned 32 `const`/`let` declarations in the fork's `lib/` back into `var` (commit `ec3c0e2`, *"seed var declarations for the Vigilante demo night"*). Lint stayed clean and all 703 tests passed. SonarQube flagged 11 of them, and the hourly planner picks up the ones in files not already handled. The event log itself was never edited.
 
 Every timestamp, commit SHA and PR number above can be checked on GitHub and SonarQube Cloud.
 
@@ -196,6 +210,16 @@ Every timestamp, commit SHA and PR number above can be checked on GitHub and Son
 - **Human merge only:** PRs are opened for review, never merged.
 - **Secrets:** never committed, never logged (redaction plus a secret scan), stored encrypted. The repo has `npm run lint:secrets`.
 - **SonarQube gate on every fix branch:** a fix that fails the gate never becomes a PR.
+
+---
+
+## AI tools used
+
+| Tool | Used for |
+|---|---|
+| **Tirion** (Sonar) | The main build tool: the backend, in the sessions listed in [`docs/build-log.md`](docs/build-log.md), with Claude Sonnet 5.5 as its model. It also writes the fixes during a night |
+| **Claude Code** (Anthropic) | Planning, prompts and review; work on the web app and its connection to the backend; the AWS setup; the fixes and the standby mode added on Dec 23; documentation |
+| **Gemini 3.5 Flash Lite** (Google) | The model behind Tirion during the night |
 
 ---
 

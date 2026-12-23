@@ -6,7 +6,7 @@
 | [TWO-MACHINES.md](TWO-MACHINES.md) | Run it on two servers (AWS or any other provider), so a night survives one machine dying |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The full design: the Omega crew, the task table, claims, fencing, failure handling, the verifier |
 | [build-log.md](build-log.md) | How the project was built, session by session (written by the team) |
-| [tirion-build-prompts.md](tirion-build-prompts.md) and [prompts/](prompts/) | The prompts given to Tirion, Sonar's coding CLI, which wrote most of the backend |
+| [tirion-build-prompts.md](tirion-build-prompts.md) and [prompts/](prompts/) | The prompts given to Tirion, Sonar's coding CLI, which built the backend in the sessions of the build log |
 | [tirion-help/](tirion-help/) | Tirion's own help text, which the worker's Tirion integration is built against |
 | `evidence/` | Logs and the morning report of the unattended run (added after the run) |
 
