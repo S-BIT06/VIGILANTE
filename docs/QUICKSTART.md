@@ -1,6 +1,59 @@
-# Run SHARIK-LAYLA on your own machine
+# Run Vigilante on your own machine
 
-Clone, start, and do everything else in the dashboard. No `.env` file, no terminal steps for tokens.
+Clone, start, and do everything else in the dashboard. No `.env` file, no terminal steps for tokens,
+no servers or cloud account: one PC is enough.
+
+## Setup checklist
+
+About 30 to 45 minutes the first time. Tick these off in order; the dashboard's **Pre-scan** checks
+most of them for you and says what is missing.
+
+**On your PC (about 10 minutes)**
+
+- [ ] Install **Docker Desktop** and start it.
+- [ ] Clone and start Vigilante (section 1 below).
+- [ ] For a night: keep the PC plugged in and **turn sleep off**. If the PC is off or asleep, the
+      night pauses and carries on when it is back.
+
+**On GitHub (about 10 minutes)**
+
+- [ ] **Fork** the repository you want fixed.
+- [ ] **Turn on Actions in the fork.** Forks have them off: open the fork's Actions tab and enable them.
+- [ ] **Add the scan workflow:** copy [`deploy/target-ci/sonar.yml`](../deploy/target-ci/sonar.yml)
+      to `.github/workflows/sonar.yml` in the fork, and add a `sonar-project.properties` at the
+      fork's root (organization, project key, source and test folders). The steps are in
+      [`deploy/target-ci/README.md`](../deploy/target-ci/README.md).
+- [ ] **Add an Actions secret** in the fork named `SONAR_TOKEN` (the SonarQube token below).
+- [ ] **Create a fine-grained token:** repository access only the fork; permissions **Contents**,
+      **Pull requests** and **Issues**, all read and write (Issues is for the label on each pull request).
+
+**On SonarQube Cloud (about 10 minutes)**
+
+- [ ] Sign up (free for public repositories) and **import the fork** as a project. Note the
+      organization key and the project key.
+- [ ] **Create a token** (My Account → Security).
+- [ ] In the project's Administration: turn **Automatic Analysis off**, and set
+      **New Code → Reference branch → `main`**.
+- [ ] Check that the rules you want fixed count as safe: maintainability impact LOW or MEDIUM, and
+      allowed in [`config/rules.json`](../config/rules.json) (by default only S3504, `var` →
+      `let`/`const`). If SonarQube rates the rule higher, set its impact to MEDIUM in a quality
+      profile of your own and use that profile for the project, as we did for S3504.
+
+**Model key (2 minutes)**
+
+- [ ] An API key for Tirion's model, for example Gemini at aistudio.google.com/apikey.
+
+**In the dashboard (5 minutes)**
+
+- [ ] **Setup:** paste the tokens, keys and the fork (section 2).
+- [ ] **Pre-scan,** then **Start shift** (section 3).
+
+**Good to know before you pick a repository**
+
+- Tested on JavaScript repositories. The scan workflow was written for `caolan/async`: it runs
+  `npx mocha` and scans `lib/` and `test/`. For another repository, change the test command and the
+  folders in `sonar.yml` and `sonar-project.properties`.
+- Vigilante opens pull requests; it never merges. You review them in the morning.
 
 ## 1. Start it
 
@@ -27,9 +80,8 @@ app only listens on `127.0.0.1`, so only this computer can reach it.
 | Repository | Owner, name and branch of **your fork** (base branch `main`) | |
 | Model | Provider, model and API key for Tirion (Gemini 3.5 Flash Lite is the cheapest) | aistudio.google.com/apikey for Gemini |
 
-Once, in SonarQube Cloud: turn **Automatic Analysis off** for the project. In the fork: add
-`.github/workflows/sonar.yml` (copy it from `deploy/target-ci/sonar.yml`) and a `SONAR_TOKEN`
-Actions secret. The pre-scan tells you when one of these is missing.
+The one-time steps in the fork and in SonarQube Cloud are in the [setup checklist](#setup-checklist)
+above. The pre-scan tells you when one of them is missing.
 
 ## 3. Pre-scan, then start a night
 
