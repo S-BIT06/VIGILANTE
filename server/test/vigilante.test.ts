@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
-import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createDatabase, type DbContext } from '../src/db/index.js';
+import { config } from '../src/config.js';
 import {
   authTokens,
   encryptedCredentials,
@@ -631,5 +632,139 @@ describe('Vigilante Server Security, Access Control, Key Vault & Worker Recovery
       await ctx.db.select().from(nightShifts).where(eq(nightShifts.id, shiftId))
     )[0];
     expect(pausedShift.status).toBe('pausing');
+  });
+
+  it('exposes OAuth provider readiness, redirects gracefully when unconfigured, and links Google OAuth accounts', async () => {
+    const prevGhId = config.githubClientId;
+    const prevGhSec = config.githubClientSecret;
+    const prevGoId = config.googleClientId;
+    const prevGoSec = config.googleClientSecret;
+    const prevFetch = globalThis.fetch;
+
+    try {
+      config.githubClientId = '';
+      config.githubClientSecret = '';
+      config.googleClientId = '';
+      config.googleClientSecret = '';
+
+      const { app } = await buildApp(ctx.db);
+
+      const providersRes = await app.inject({
+        method: 'GET',
+        url: '/api/auth/providers',
+      });
+      expect(providersRes.statusCode).toBe(200);
+      expect(providersRes.json().github.enabled).toBe(false);
+      expect(providersRes.json().google.enabled).toBe(false);
+
+      // Browser click without Accept: application/json redirects back to /login cleanly
+      const ghRedirect = await app.inject({
+        method: 'GET',
+        url: '/api/auth/github',
+        headers: { accept: 'text/html' },
+      });
+      expect(ghRedirect.statusCode).toBe(302);
+      expect(ghRedirect.headers.location).toContain('/login?error=github_not_configured');
+
+      const googleRedirect = await app.inject({
+        method: 'GET',
+        url: '/api/auth/google',
+        headers: { accept: 'text/html' },
+      });
+      expect(googleRedirect.statusCode).toBe(302);
+      expect(googleRedirect.headers.location).toContain('/login?error=google_not_configured');
+
+      // Enable Google OAuth and test authorization + callback session creation
+      config.googleClientId = 'test-google-client-id';
+      config.googleClientSecret = 'test-google-secret';
+
+      const startGoogle = await app.inject({
+        method: 'GET',
+        url: '/api/auth/google',
+      });
+      expect(startGoogle.statusCode).toBe(302);
+      const authLoc = String(startGoogle.headers.location);
+      expect(authLoc).toContain('accounts.google.com/o/oauth2/v2/auth');
+      const state = new URL(authLoc).searchParams.get('state')!;
+      expect(state).toBeTruthy();
+
+      globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+        const u = String(url);
+        if (u.includes('oauth2.googleapis.com/token')) {
+          return new Response(JSON.stringify({ access_token: 'mock-google-token' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            sub: 'google-sub-12345',
+            email: 'operator@gmail.com',
+            email_verified: true,
+            name: 'Google Operator',
+            picture: 'https://example.com/avatar.png',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }) as typeof fetch;
+
+      const cbRes = await app.inject({
+        method: 'GET',
+        url: `/api/auth/google/callback?code=auth-code-1&state=${state}`,
+      });
+      expect(cbRes.statusCode).toBe(302);
+      expect(cbRes.headers.location).toBe(`${config.appBaseUrl}/dashboard`);
+
+      const cookies = parseSetCookie(cbRes.headers);
+      expect(cookies.vigilante_sid).toBeTruthy();
+
+      const meRes = await app.inject({
+        method: 'GET',
+        url: '/api/auth/me',
+        cookies: { vigilante_sid: cookies.vigilante_sid },
+      });
+      expect(meRes.statusCode).toBe(200);
+      expect(meRes.json().user.email).toBe('operator@gmail.com');
+      expect(meRes.json().user.googleConnected).toBe(true);
+      expect(meRes.json().user.gmailVerified).toBe(true);
+
+      // Google-only user can unlock Developer mode by confirming signed-in email
+      const unlockRes = await app.inject({
+        method: 'POST',
+        url: '/api/developer-mode/unlock',
+        cookies: { vigilante_sid: cookies.vigilante_sid },
+        headers: { 'x-csrf-token': cookies.vigilante_csrf },
+        payload: { emailConfirm: 'operator@gmail.com' },
+      });
+      expect(unlockRes.statusCode).toBe(200);
+      expect(unlockRes.json().developerModeEnabled).toBe(true);
+
+      // Authenticated operator can inspect Main Omega + PostgreSQL bridge status
+      const engineRes = await app.inject({
+        method: 'GET',
+        url: '/api/engine/status',
+        cookies: { vigilante_sid: cookies.vigilante_sid },
+      });
+      expect(engineRes.statusCode).toBe(200);
+      expect(engineRes.json().engine.scriptsPresent).toBe(true);
+
+      // Proof endpoint requires active PostgreSQL connection and fails cleanly without leaking internals
+      const prevMainUrl = config.mainDatabaseUrl;
+      config.mainDatabaseUrl = '';
+      const proofRes = await app.inject({
+        method: 'GET',
+        url: '/api/engine/proof',
+        cookies: { vigilante_sid: cookies.vigilante_sid },
+      });
+      config.mainDatabaseUrl = prevMainUrl;
+      expect(proofRes.statusCode).toBe(400);
+      expect(proofRes.json().error).toContain('MAIN_DATABASE_URL');
+    } finally {
+      config.githubClientId = prevGhId;
+      config.githubClientSecret = prevGhSec;
+      config.googleClientId = prevGoId;
+      config.googleClientSecret = prevGoSec;
+      globalThis.fetch = prevFetch;
+    }
   });
 });

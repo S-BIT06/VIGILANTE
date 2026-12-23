@@ -43,10 +43,32 @@ interface WorkerRecord {
   lastHeartbeatAt: string;
 }
 
+interface MainEngineSummary {
+  engineDir: string | null;
+  engineSource: string;
+  scriptsPresent: boolean;
+  databaseConfigured: boolean;
+  postgresConnected: boolean;
+  migrationsApplied: string[];
+  mode: 'main_postgres_live' | 'sqlite_omega_fallback';
+  activeMainJob: {
+    id: string;
+    repo: string;
+    status: string;
+    budgetUsd: number;
+  } | null;
+  workers: Array<{ id: string; tirionOk: boolean }>;
+  recentTasks: Array<{ id: string; file: string; status: string }>;
+  runLogs: string[];
+  note: string;
+}
+
 export const DashboardPage: React.FC = () => {
   const { user, refreshSession } = useAuth();
   const [shifts, setShifts] = useState<ShiftSummary[]>([]);
   const [workers, setWorkers] = useState<WorkerRecord[]>([]);
+  const [mainEngine, setMainEngine] = useState<MainEngineSummary | null>(null);
+  const [migrating, setMigrating] = useState(false);
   const [repoCount, setRepoCount] = useState(0);
   const [prReadyCount, setPrReadyCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -57,15 +79,17 @@ export const DashboardPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [shiftsRes, reposRes, prsRes] = await Promise.all([
+      const [shiftsRes, reposRes, prsRes, engineRes] = await Promise.all([
         apiRequest<{ shifts: ShiftSummary[]; workers: WorkerRecord[] }>('/api/shifts'),
         apiRequest<{ repositories: unknown[] }>('/api/repositories'),
         apiRequest<{ pullRequests: Array<{ status: string }> }>('/api/pull-requests'),
+        apiRequest<{ engine: MainEngineSummary }>('/api/engine/status').catch(() => null),
       ]);
       setShifts(shiftsRes.shifts);
       setWorkers(shiftsRes.workers);
       setRepoCount(reposRes.repositories.length);
       setPrReadyCount(prsRes.pullRequests.filter((p) => p.status === 'ready').length);
+      setMainEngine(engineRes?.engine ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard.');
     } finally {
@@ -88,6 +112,22 @@ export const DashboardPage: React.FC = () => {
       await refreshSession();
     } finally {
       setStopping(false);
+    }
+  };
+
+  const handleRunMainMigrations = async () => {
+    setMigrating(true);
+    setError(null);
+    try {
+      const res = await apiRequest<{ engine: MainEngineSummary }>('/api/engine/migrate', {
+        method: 'POST',
+        body: '{}',
+      });
+      setMainEngine(res.engine);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Migration failed.');
+    } finally {
+      setMigrating(false);
     }
   };
 
@@ -346,6 +386,88 @@ export const DashboardPage: React.FC = () => {
             ))}
           </div>
         </section>
+
+        {/* Main Branch Omega + PostgreSQL Backend Bridge */}
+        {mainEngine && (
+          <section className="hud-panel chamfer-box mt-6 p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-heading text-sm font-semibold uppercase tracking-[0.14em] text-[#F5F2EB]">
+                  Main Engine Bridge (Omega / Tirion / PostgreSQL)
+                </h3>
+                <p className="mt-1 text-xs text-[#9A968E]">{mainEngine.note}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="border px-2.5 py-1 font-mono-tabular text-[10px] uppercase tracking-wider"
+                  style={{
+                    borderColor: mainEngine.postgresConnected ? '#34D399' : '#D4A24C',
+                    color: mainEngine.postgresConnected ? '#34D399' : '#FFD07B',
+                  }}
+                >
+                  {mainEngine.postgresConnected ? 'MAIN POSTGRES LIVE' : 'SQLITE OMEGA MODE'}
+                </span>
+                {mainEngine.postgresConnected && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={migrating}
+                      onClick={handleRunMainMigrations}
+                      className="chamfer-sm obsidian-btn px-3 py-1.5 text-[11px] uppercase tracking-wider"
+                    >
+                      {migrating ? 'Migrating…' : 'Sync DB Migrations'}
+                    </button>
+                    {mainEngine.activeMainJob && (
+                      <a
+                        href={`/api/engine/proof?jobId=${encodeURIComponent(mainEngine.activeMainJob.id)}&format=markdown`}
+                        className="chamfer-sm obsidian-btn px-3 py-1.5 text-[11px] uppercase tracking-wider"
+                      >
+                        Download 6h Proof
+                      </a>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-4">
+              <div className="hud-card p-3">
+                <div className="font-mono-tabular text-[10px] uppercase text-[#8F703B]">
+                  Engine Modules
+                </div>
+                <div className="font-mono-tabular mt-1 text-xs text-[#F5F2EB]">
+                  {mainEngine.scriptsPresent ? 'Control + Worker Ready' : 'Not detected'}
+                </div>
+              </div>
+              <div className="hud-card p-3">
+                <div className="font-mono-tabular text-[10px] uppercase text-[#8F703B]">
+                  PG Migrations
+                </div>
+                <div className="font-mono-tabular mt-1 text-xs text-[#FFD07B]">
+                  {mainEngine.migrationsApplied.length} applied
+                </div>
+              </div>
+              <div className="hud-card p-3">
+                <div className="font-mono-tabular text-[10px] uppercase text-[#8F703B]">
+                  PG Active Job
+                </div>
+                <div className="font-mono-tabular mt-1 truncate text-xs text-[#F5F2EB]">
+                  {mainEngine.activeMainJob
+                    ? `#${mainEngine.activeMainJob.id} · ${mainEngine.activeMainJob.status}`
+                    : 'No job submitted'}
+                </div>
+              </div>
+              <div className="hud-card p-3">
+                <div className="font-mono-tabular text-[10px] uppercase text-[#8F703B]">
+                  Engine Run Logs
+                </div>
+                <div className="font-mono-tabular mt-1 text-xs text-[#9A968E]">
+                  {mainEngine.runLogs.length} file(s)
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
       </StatePanel>
     </div>
   );

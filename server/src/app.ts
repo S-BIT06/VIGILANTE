@@ -17,6 +17,7 @@ import { registerPullRequestRoutes } from './routes/pullRequests.js';
 import { registerReportRoutes } from './routes/reports.js';
 import { registerDeveloperModeRoutes } from './routes/developerMode.js';
 import { registerSettingsRoutes } from './routes/settings.js';
+import { registerEngineRoutes } from './routes/engine.js';
 
 export async function buildApp(
   db: VigilanteDb,
@@ -48,6 +49,7 @@ export async function buildApp(
   registerReportRoutes(app, db);
   registerDeveloperModeRoutes(app, db);
   registerSettingsRoutes(app, db);
+  registerEngineRoutes(app, db);
 
   // Serve built client SPA in production when present
   const __dirname = path.dirname(fileURLToPath(import.meta.url));

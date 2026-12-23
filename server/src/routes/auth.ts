@@ -36,6 +36,11 @@ import {
   fetchGitHubRepos,
   fetchGitHubUser,
 } from '../services/github.js';
+import {
+  buildGoogleAuthorizeUrl,
+  exchangeGoogleCode,
+  fetchGoogleUser,
+} from '../services/google.js';
 
 export function toPublicUser(user: typeof users.$inferSelect): PublicUser {
   return {
@@ -45,6 +50,8 @@ export function toPublicUser(user: typeof users.$inferSelect): PublicUser {
     displayName: user.displayName,
     githubUsername: user.githubUsername,
     githubAvatarUrl: user.githubAvatarUrl,
+    googleConnected: Boolean(user.googleUserId),
+    googleAvatarUrl: user.googleAvatarUrl,
     defaultGithubOwner: user.defaultGithubOwner,
     hasPassword: Boolean(user.passwordHash),
     developerModeEnabled: Boolean(user.developerModeEnabled),
@@ -162,6 +169,49 @@ function resolveAppOrigin(headers: Record<string, string | string[] | undefined>
     return `http://${host}`;
   }
   return config.appBaseUrl;
+}
+
+function wantsJsonError(request: { headers: Record<string, string | string[] | undefined> }): boolean {
+  const accept = String(request.headers.accept || '');
+  return accept.includes('application/json') && !accept.includes('text/html');
+}
+
+async function issueOAuthState(db: VigilanteDb): Promise<string> {
+  const state = randomToken(24);
+  const now = new Date();
+  await db.insert(authTokens).values({
+    id: crypto.randomUUID(),
+    userId: null,
+    type: 'oauth_state',
+    tokenHash: hashToken(state),
+    expiresAt: new Date(now.getTime() + 10 * 60 * 1000).toISOString(),
+    createdAt: now.toISOString(),
+  });
+  return state;
+}
+
+async function consumeOAuthState(
+  db: VigilanteDb,
+  state: string,
+  nowIso: string,
+): Promise<boolean> {
+  const rows = await db
+    .select()
+    .from(authTokens)
+    .where(
+      and(
+        eq(authTokens.tokenHash, hashToken(state)),
+        eq(authTokens.type, 'oauth_state'),
+        isNull(authTokens.usedAt),
+        gt(authTokens.expiresAt, nowIso),
+      ),
+    )
+    .limit(1);
+
+  const rec = rows[0];
+  if (!rec) return false;
+  await db.update(authTokens).set({ usedAt: nowIso }).where(eq(authTokens.id, rec.id));
+  return true;
 }
 
 export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
@@ -350,25 +400,31 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
     },
   );
 
-  app.get('/api/auth/github', async (_request, reply) => {
+  app.get('/api/auth/providers', async () => {
+    return {
+      github: {
+        enabled: Boolean(config.githubClientId && config.githubClientSecret),
+        callbackUrl: `${config.apiBaseUrl}/api/auth/github/callback`,
+      },
+      google: {
+        enabled: Boolean(config.googleClientId && config.googleClientSecret),
+        callbackUrl: `${config.apiBaseUrl}/api/auth/google/callback`,
+      },
+    };
+  });
+
+  app.get('/api/auth/github', async (request, reply) => {
     if (!config.githubClientId || !config.githubClientSecret) {
-      return reply.status(503).send({
-        error:
-          'GitHub OAuth is not configured on this server (missing GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET).',
-      });
+      if (wantsJsonError(request)) {
+        return reply.status(503).send({
+          error:
+            'GitHub OAuth is not configured on this server (missing GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET).',
+        });
+      }
+      return reply.redirect(`${config.appBaseUrl}/login?error=github_not_configured`);
     }
 
-    const state = randomToken(24);
-    const now = new Date();
-    await db.insert(authTokens).values({
-      id: crypto.randomUUID(),
-      userId: null,
-      type: 'oauth_state',
-      tokenHash: hashToken(state),
-      expiresAt: new Date(now.getTime() + 10 * 60 * 1000).toISOString(),
-      createdAt: now.toISOString(),
-    });
-
+    const state = await issueOAuthState(db);
     return reply.redirect(buildGitHubAuthorizeUrl(state));
   });
 
@@ -379,25 +435,10 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
     }
 
     const nowIso = new Date().toISOString();
-    const stateRows = await db
-      .select()
-      .from(authTokens)
-      .where(
-        and(
-          eq(authTokens.tokenHash, hashToken(query.state)),
-          eq(authTokens.type, 'oauth_state'),
-          isNull(authTokens.usedAt),
-          gt(authTokens.expiresAt, nowIso),
-        ),
-      )
-      .limit(1);
-
-    const stateRec = stateRows[0];
-    if (!stateRec) {
+    const stateValid = await consumeOAuthState(db, query.state, nowIso);
+    if (!stateValid) {
       return reply.redirect(`${config.appBaseUrl}/login?error=github_state_invalid`);
     }
-
-    await db.update(authTokens).set({ usedAt: nowIso }).where(eq(authTokens.id, stateRec.id));
 
     try {
       const ghToken = await exchangeGitHubCode(query.code);
@@ -421,7 +462,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
 
       if (!targetUser) {
         const userId = crypto.randomUUID();
-        const createdUser = {
+        const createdUser: typeof users.$inferSelect = {
           id: userId,
           email: ghUser.email ? ghUser.email.toLowerCase() : null,
           gmailVerifiedAt: ghUser.email ? nowIso : null,
@@ -430,6 +471,8 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
           githubUserId: ghIdStr,
           githubUsername: ghUser.login,
           githubAvatarUrl: ghUser.avatar_url,
+          googleUserId: null,
+          googleAvatarUrl: null,
           defaultGithubOwner: ghUser.login,
           developerModeEnabled: false,
           tourCompletedAt: null,
@@ -492,6 +535,119 @@ export function registerAuthRoutes(app: FastifyInstance, db: VigilanteDb) {
       return reply.redirect(`${config.appBaseUrl}/dashboard`);
     } catch {
       return reply.redirect(`${config.appBaseUrl}/login?error=github_oauth_failed`);
+    }
+  });
+
+  app.get('/api/auth/google', async (request, reply) => {
+    if (!config.googleClientId || !config.googleClientSecret) {
+      if (wantsJsonError(request)) {
+        return reply.status(503).send({
+          error:
+            'Google OAuth is not configured on this server (missing GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).',
+        });
+      }
+      return reply.redirect(`${config.appBaseUrl}/login?error=google_not_configured`);
+    }
+
+    const state = await issueOAuthState(db);
+    return reply.redirect(buildGoogleAuthorizeUrl(state));
+  });
+
+  app.get('/api/auth/google/callback', async (request, reply) => {
+    const query = request.query as { code?: string; state?: string; error?: string };
+    if (query.error || !query.code || !query.state) {
+      return reply.redirect(`${config.appBaseUrl}/login?error=google_denied`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const stateValid = await consumeOAuthState(db, query.state, nowIso);
+    if (!stateValid) {
+      return reply.redirect(`${config.appBaseUrl}/login?error=google_state_invalid`);
+    }
+
+    try {
+      const accessToken = await exchangeGoogleCode(query.code);
+      const profile = await fetchGoogleUser(accessToken);
+      const googleSub = String(profile.sub || '');
+      const verifiedEmail =
+        profile.email && profile.email_verified ? profile.email.toLowerCase() : null;
+
+      if (!googleSub) {
+        return reply.redirect(`${config.appBaseUrl}/login?error=google_oauth_failed`);
+      }
+
+      const existingAuth = await authenticateRequest(db, request);
+      let targetUser: typeof users.$inferSelect | undefined;
+
+      if (existingAuth) {
+        targetUser = existingAuth.user;
+      } else {
+        const byGoogle = await db
+          .select()
+          .from(users)
+          .where(and(eq(users.googleUserId, googleSub), isNull(users.deletedAt)))
+          .limit(1);
+        targetUser = byGoogle[0];
+
+        // Link existing verified-email account only if Google confirms email_verified=true
+        if (!targetUser && verifiedEmail) {
+          const byEmail = await db
+            .select()
+            .from(users)
+            .where(and(eq(users.email, verifiedEmail), isNull(users.deletedAt)))
+            .limit(1);
+          targetUser = byEmail[0];
+        }
+      }
+
+      if (!targetUser) {
+        const userId = crypto.randomUUID();
+        const createdUser: typeof users.$inferSelect = {
+          id: userId,
+          email: verifiedEmail,
+          gmailVerifiedAt: verifiedEmail ? nowIso : null,
+          passwordHash: null,
+          displayName: profile.name || verifiedEmail || 'Operator',
+          githubUserId: null,
+          githubUsername: null,
+          githubAvatarUrl: null,
+          googleUserId: googleSub,
+          googleAvatarUrl: profile.picture || null,
+          defaultGithubOwner: null,
+          developerModeEnabled: false,
+          tourCompletedAt: null,
+          createdAt: nowIso,
+          deletedAt: null,
+        };
+        await db.insert(users).values(createdUser);
+        await db.insert(notificationPreferences).values({ userId, updatedAt: nowIso });
+        targetUser = createdUser;
+      } else {
+        await db
+          .update(users)
+          .set({
+            googleUserId: googleSub,
+            googleAvatarUrl: profile.picture || targetUser.googleAvatarUrl,
+            email: targetUser.email || verifiedEmail,
+            gmailVerifiedAt: targetUser.gmailVerifiedAt || (verifiedEmail ? nowIso : null),
+          })
+          .where(eq(users.id, targetUser.id));
+      }
+
+      if (!existingAuth) {
+        const { rawToken, csrfToken } = await createUserSession(
+          db,
+          targetUser.id,
+          true,
+          request.headers['user-agent'],
+          request.ip,
+        );
+        setAuthCookies(reply, rawToken, csrfToken, true);
+      }
+
+      return reply.redirect(`${config.appBaseUrl}/dashboard`);
+    } catch {
+      return reply.redirect(`${config.appBaseUrl}/login?error=google_oauth_failed`);
     }
   });
 

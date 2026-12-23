@@ -17,6 +17,10 @@ import { makeRequireAuth } from '../security/authMiddleware.js';
 import { fetchSonarSafeIssues, type SonarIssue } from '../services/sonarqube.js';
 import { shiftEventBus } from '../worker/eventBus.js';
 import type { OmegaEngine } from '../worker/omega.js';
+import {
+  syncShiftStartToMainEngine,
+  syncShiftStopToMainEngine,
+} from '../services/mainEngineBridge.js';
 
 export function registerShiftRoutes(
   app: FastifyInstance,
@@ -157,6 +161,16 @@ export function registerShiftRoutes(
     const shiftId = crypto.randomUUID();
     const endsAt = new Date(now.getTime() + body.windowMinutes * 60 * 1000).toISOString();
 
+    const mainJobId = await syncShiftStartToMainEngine({
+      repoFullName: repo.fullName,
+      branch: repo.selectedBranch,
+      windowMinutes: body.windowMinutes,
+      budgetLimitUsd: body.budgetLimitUsd,
+      allowedRules: body.allowedRules,
+      excludedFiles: combinedExclusions,
+      isDryRun: body.isDryRun,
+    });
+
     await db.insert(nightShifts).values({
       id: shiftId,
       userId: request.auth!.userId,
@@ -166,6 +180,7 @@ export function registerShiftRoutes(
       configJson: JSON.stringify(body),
       startedAt: now.toISOString(),
       endsAt,
+      mainJobId,
       createdAt: now.toISOString(),
     });
 
@@ -249,10 +264,16 @@ export function registerShiftRoutes(
 
   app.post('/api/shifts/:id/stop-safely', { preHandler: [requireAuth] }, async (request, reply) => {
     const { id } = request.params as { id: string };
+    const shiftRows = await db
+      .select()
+      .from(nightShifts)
+      .where(and(eq(nightShifts.id, id), eq(nightShifts.userId, request.auth!.userId)))
+      .limit(1);
     const ok = await omega.requestSafeStop(id, request.auth!.userId);
     if (!ok) {
       return reply.status(404).send({ error: 'Active shift not found.' });
     }
+    await syncShiftStopToMainEngine(shiftRows[0]?.mainJobId);
     return reply.send({ ok: true, status: 'pausing' });
   });
 

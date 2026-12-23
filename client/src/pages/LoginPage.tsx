@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, Github } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import { OAuthButtons, formatOAuthErrorMessage } from '../components/auth/OAuthButtons';
 
 export const LoginPage: React.FC = () => {
   const { refreshSession } = useAuth();
@@ -15,9 +16,7 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(
-    oauthError ? 'GitHub sign-in could not be completed. Please try again.' : null,
-  );
+  const [error, setError] = useState<string | null>(formatOAuthErrorMessage(oauthError));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,20 +42,15 @@ export const LoginPage: React.FC = () => {
         <span className="font-mono-tabular text-[11px] uppercase tracking-[0.2em] text-[#8F703B]">
           Mission Control Access
         </span>
-        <h1 className="font-display mt-2 text-2xl tracking-[0.14em] text-[#F5F2EB]">
+        <h1 className="font-display mb-5 mt-2 text-2xl tracking-[0.14em] text-[#F5F2EB]">
           Log In
         </h1>
 
-        <a
-          href="/api/auth/github"
-          className="chamfer-sm obsidian-btn mt-6 flex w-full items-center justify-center gap-2.5 px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em]"
-        >
-          <Github className="h-4 w-4 text-[#FFD07B]" />
-          Login with GitHub
-        </a>
-        <p className="mt-2 text-center text-[11px] text-[#9A968E]">
-          Automatically sets your default analysis repository to your GitHub account (editable anytime).
-        </p>
+        <OAuthButtons
+          mode="login"
+          initialErrorCode={oauthError}
+          onConfigNotice={(msg) => setError(msg)}
+        />
 
         <div className="my-6 flex items-center gap-3">
           <div className="h-px flex-1 bg-[#22201C]" />

@@ -1,0 +1,353 @@
+// @ts-check
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { loadDatabaseUrl } from "../src/shared/config.js";
+import { createJob, setJobStatus } from "../src/shared/db.js";
+import {
+  collectReport,
+  countDuplicateWork,
+  formatIstStamp,
+  formatUtcStamp,
+  renderEventsJsonl,
+  renderReport,
+  renderTimeline,
+  reportDirName,
+  writeReport
+} from "../src/control/reporter.js";
+import { createIsolatedDatabase } from "./support/isolatedDb.js";
+
+const WINDOW_START = new Date("2026-12-20T17:30:00Z"); // 23:00 IST
+const WINDOW_END = new Date("2026-12-21T01:30:00Z"); // 07:00 IST
+const LEAKED_TOKEN = `ghp_${"a1B2c3D4e5".repeat(4)}`;
+
+/** @param {string|number} taskId @param {string} kind @param {Record<string, any>} detail @returns {any} */
+function event(taskId, kind, detail) {
+  return { task_id: String(taskId), kind, detail };
+}
+
+describe("control/reporter time and name helpers", () => {
+  it("formats UTC and IST stamps and names the folder by the IST date of the window start", () => {
+    assert.equal(formatUtcStamp(WINDOW_START), "2026-12-20 17:30:00Z");
+    assert.equal(formatIstStamp(WINDOW_START), "2026-12-20 23:00:00");
+    assert.equal(formatIstStamp(new Date("2026-12-20T18:30:00Z")), "2026-12-21 00:00:00");
+    // 19:00 UTC on the 20th is already the 21st in IST.
+    assert.equal(reportDirName(/** @type {any} */ ({ id: "9", window_start: new Date("2026-12-20T19:00:00Z") })), "2026-12-21-job9");
+    assert.equal(reportDirName(/** @type {any} */ ({ id: "5", window_start: WINDOW_START })), "2026-12-20-job5");
+  });
+});
+
+describe("control/reporter countDuplicateWork", () => {
+  it("is zero when every attempt has one finished run and one PR", () => {
+    assert.equal(
+      countDuplicateWork([
+        event(1, "tirion_run", { kind: "ok", attempt: 1 }),
+        event(1, "tirion_run", { kind: "ok", attempt: 2 }),
+        event(1, "pr", { result: "opened" }),
+        event(2, "pr", { result: "reused" })
+      ]),
+      0
+    );
+  });
+
+  it("ignores runs that were cut short by quota, a timeout or the network", () => {
+    assert.equal(
+      countDuplicateWork([
+        event(1, "tirion_run", { kind: "quota", attempt: 1 }),
+        event(1, "tirion_run", { kind: "quota", attempt: 1 }),
+        event(1, "tirion_run", { kind: "ok", attempt: 1 })
+      ]),
+      0
+    );
+  });
+
+  it("counts a task once, however it was duplicated, and counts each task", () => {
+    assert.equal(
+      countDuplicateWork([
+        event(1, "tirion_run", { kind: "ok", attempt: 1 }),
+        event(1, "tirion_run", { kind: "ok", attempt: 1 }),
+        event(1, "tirion_run", { kind: "ok", attempt: 1 }),
+        event(1, "pr", { result: "opened" }),
+        event(1, "pr", { result: "opened" }),
+        event(2, "pr", { result: "opened" }),
+        event(2, "pr", { result: "opened" }),
+        { task_id: null, kind: "tirion_run", detail: { kind: "ok", attempt: 1 } }
+      ]),
+      2
+    );
+  });
+});
+
+/**
+ * @param {string} databaseUrl
+ */
+function suite(databaseUrl) {
+  /** @type {Awaited<ReturnType<typeof createIsolatedDatabase>>} */
+  let db;
+  /** @type {string} */
+  let runsDir;
+  /** @type {string} */
+  let jobId;
+  /** @type {string[]} */
+  let taskIds;
+
+  /**
+   * @param {string} kind
+   * @param {string|null} taskId
+   * @param {Record<string, any>} detail
+   * @param {string} at
+   * @param {string} [worker]
+   */
+  async function addEvent(kind, taskId, detail, at, worker = "worker-a") {
+    await db.pool.query(
+      "INSERT INTO events (job_id, task_id, worker, ticket, kind, detail, at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)",
+      [jobId, taskId, worker, taskId ? 70 : null, kind, JSON.stringify(detail), at]
+    );
+  }
+
+  before(async () => {
+    db = await createIsolatedDatabase(databaseUrl, "reporter_test");
+    runsDir = await mkdtemp(path.join(tmpdir(), "reporter-"));
+    const job = await createJob(db.pool, { repo: "owner/async", windowStart: WINDOW_START, windowEnd: WINDOW_END, budgetUsd: 10, answers: {} });
+    jobId = job.id;
+    await setJobStatus(db.pool, jobId, "stopped", "window_end");
+    taskIds = [];
+    const rows = [
+      ["lib/a.js", "done", "https://github.com/owner/async/pull/1", null, null, 0, 1200, "0.5000"],
+      ["lib/b.js", "needs_human", null, "tests_failed", `npm test failed with ${LEAKED_TOKEN} in the output`, 2, 800, "0.2500"],
+      ["lib/c.js", "skipped", null, "tirion_skip", null, 0, 0, "0"],
+      ["lib/d.js", "queued", null, null, null, 0, 0, "0"]
+    ];
+    for (const [file, status, pr, reason, error, attempts, tokens, cost] of rows) {
+      const { rows: inserted } = await db.pool.query(
+        "INSERT INTO tasks (job_id, file, status, pr_url, reason, error, attempts, tokens, cost_usd) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+        [jobId, file, status, pr, reason, error, attempts, tokens, cost]
+      );
+      taskIds.push(inserted[0].id);
+    }
+    const issues = [
+      ["i1", "S3504", taskIds[0], false, true],
+      ["i2", "S3504", taskIds[0], false, true],
+      ["i3", "S3504", taskIds[1], false, false],
+      ["i4", "S7773", taskIds[2], false, false],
+      ["i5", "S3504", null, true, false]
+    ];
+    for (const [key, rule, taskId, deferred, fixed] of issues) {
+      await db.pool.query(
+        "INSERT INTO task_issues (task_id, job_id, issue_key, rule, rule_name, message, file, line, deferred, verified_fixed) VALUES ($1, $2, $3, $4, 'n', 'm', 'lib/a.js', 3, $5, $6)",
+        [taskId, jobId, key, rule, deferred, fixed]
+      );
+    }
+    const [a, b] = taskIds;
+    await addEvent("worker_start", null, {}, "2026-12-20T17:29:00Z");
+    await addEvent("plan", null, { tasks: 4 }, "2026-12-20T17:30:00Z", "control");
+    await addEvent("tirion_run", a, { model: "claude_code:m1", kind: "quota", attempt: 1 }, "2026-12-20T17:31:00Z");
+    await addEvent("model_fallback", a, { from: "claude_code:m1", to: "gemini:m2" }, "2026-12-20T17:31:01Z");
+    await addEvent("tirion_run", a, { model: "gemini:m2", kind: "ok", attempt: 1 }, "2026-12-20T17:35:00Z");
+    await addEvent("pause", a, { reason: "quota", delaySec: 30 }, "2026-12-20T17:36:00Z");
+    await addEvent("pause", a, { reason: "quota", delaySec: 60 }, "2026-12-20T17:37:00Z");
+    await addEvent("pause", a, { reason: "network", delaySec: 600 }, "2026-12-20T17:38:00Z");
+    await addEvent("chaos_kill", null, { unit: "vigilante-worker" }, "2026-12-20T19:00:00Z", "chaos");
+    await addEvent("worker_start", null, {}, "2026-12-20T19:00:07Z");
+    await addEvent("takeover", a, { fromStep: "pushed" }, "2026-12-20T19:00:20Z", "worker-b");
+    await addEvent("fenced", a, { where: "heartbeat" }, "2026-12-20T19:00:30Z");
+    await addEvent("tirion_run", a, { model: "gemini:m2", kind: "ok", attempt: 1 }, "2026-12-20T19:05:00Z");
+    await addEvent("tirion_run", b, { model: null, kind: "ok", attempt: 1 }, "2026-12-20T20:00:00Z");
+    await addEvent("pr", a, { result: "opened", url: "https://github.com/owner/async/pull/1" }, "2026-12-20T19:10:00Z");
+  });
+
+  after(async () => {
+    await rm(runsDir, { recursive: true, force: true });
+    await db.drop();
+  });
+
+  describe("collectReport and renderReport", () => {
+    it("counts tasks, issues per rule, pull requests and tasks that need a human, from the database", async () => {
+      const data = await collectReport(db.pool, jobId);
+      assert.deepEqual(data.tasksByStatus, { queued: 1, running: 0, done: 1, skipped: 1, needs_human: 1 });
+      assert.deepEqual(data.issueTotals, { found: 5, verifiedFixed: 2, deferred: 1 });
+      assert.deepEqual(data.rules.S3504, { found: 4, verifiedFixed: 2, deferred: 1 });
+      assert.deepEqual(data.rules.S7773, { found: 1, verifiedFixed: 0, deferred: 0 });
+      assert.deepEqual(data.pullRequests.map((pr) => pr.prUrl), ["https://github.com/owner/async/pull/1"]);
+      assert.deepEqual(data.needsHuman.map((t) => [t.file, t.reason, t.attempts]), [["lib/b.js", "tests_failed", 2]]);
+    });
+
+    it("derives restarts, takeovers, quota pauses, Tirion usage and duplicate work from events and task rows", async () => {
+      const data = await collectReport(db.pool, jobId);
+      assert.deepEqual(data.recovery, { takeovers: 1, restarts: 2, chaosKills: 1, fenced: 1 });
+      assert.deepEqual(data.quotaPauses, { count: 2, minutes: 1.5 });
+      assert.equal(data.tirion.runs, 4);
+      assert.equal(data.tirion.tokens, 2000);
+      assert.ok(Math.abs(data.tirion.costUsd - 0.75) < 1e-9);
+      assert.equal(data.tirion.fallbacks, 1);
+      assert.deepEqual(data.tirion.byModel, { "claude_code:m1": 1, "gemini:m2": 2, default: 1 });
+      // Task a has two finished runs for attempt 1: that is the duplicate work after the restart.
+      assert.equal(data.duplicateWork, 1);
+    });
+
+    it("renders every section the morning report promises", async () => {
+      const text = renderReport(await collectReport(db.pool, jobId));
+      for (const expected of [
+        "# Morning report: job",
+        "- Window start: 2026-12-20 17:30:00Z / 2026-12-20 23:00:00 IST",
+        "- Window end: 2026-12-21 01:30:00Z / 2026-12-21 07:00:00 IST",
+        "- Stop reason: window_end",
+        "| needs_human | 1 |",
+        "| done | 1 |",
+        "- Verified fixed (gone on the fix branch): 2",
+        "- Deferred (past the per-task limit): 1",
+        "| S3504 | 4 | 2 | 1 |",
+        "- https://github.com/owner/async/pull/1 (task",
+        "reason `tests_failed`, attempts 2",
+        "- Takeovers (a worker took over a task from an earlier one): 1",
+        "- Quota pauses: 2, 1.5 minutes in total",
+        "- Tirion runs: 4 (claude_code:m1: 1, default: 1, gemini:m2: 2)",
+        "- Tokens: 2000",
+        "- Cost: $0.7500",
+        "Duplicate work after restarts: 1"
+      ]) {
+        assert.ok(text.includes(expected), `missing: ${expected}`);
+      }
+      assert.ok(!text.includes("## Summary"));
+    });
+
+    it("says None where a section is empty, and Duplicate work 0 for a quiet job", async () => {
+      const quiet = await createJob(db.pool, { repo: "owner/async", windowStart: WINDOW_START, windowEnd: WINDOW_END, budgetUsd: 5, answers: {} });
+      const text = renderReport(await collectReport(db.pool, quiet.id));
+      assert.match(text, /## Pull requests\nNone\./);
+      assert.match(text, /## Needs a human\nNone\./);
+      assert.match(text, /No issues were stored for this job\./);
+      assert.match(text, /- Stop reason: none recorded/);
+      assert.match(text, /Duplicate work after restarts: 0/);
+    });
+
+    it("rejects an unknown job", async () => {
+      await assert.rejects(collectReport(db.pool, "999999"), /Job 999999 not found/);
+    });
+
+    it("escapes table separators in rule names and adds a model summary when one is given", async () => {
+      const data = await collectReport(db.pool, jobId);
+      const text = renderReport({ ...data, rules: { "S1|x": { found: 1, verifiedFixed: 0, deferred: 0 } } }, "  Two tasks need you.  ");
+      assert.match(text, /\| S1\\\|x \| 1 \| 0 \| 0 \|/);
+      assert.match(text, /## Summary \(written by a model from the facts above\)\nTwo tasks need you\.\n$/);
+    });
+  });
+
+  describe("timeline and events.jsonl", () => {
+    it("writes one line per event with UTC and IST, and omits empty details", async () => {
+      const data = await collectReport(db.pool, jobId);
+      const lines = renderTimeline(data.events, data.job).split("\n").filter((line) => line.startsWith("- "));
+      assert.equal(lines.length, data.events.length);
+      assert.equal(lines[0], "- 2026-12-20 17:29:00Z | 2026-12-20 22:59:00 IST | worker_start | worker-a");
+      assert.ok(lines.some((line) => line.includes("| plan | control {\"tasks\":4}")));
+      assert.ok(lines.some((line) => line.includes("| takeover | worker-b task ") && line.includes("ticket 70")));
+    });
+
+    it("renders an empty job and an empty event list", () => {
+      assert.match(renderTimeline([], /** @type {any} */ ({ id: "3" })), /No events\./);
+      assert.equal(renderEventsJsonl([]), "");
+    });
+
+    it("renders events.jsonl with ISO times", async () => {
+      const data = await collectReport(db.pool, jobId);
+      const lines = renderEventsJsonl(data.events).trim().split("\n").map((line) => JSON.parse(line));
+      assert.equal(lines.length, data.events.length);
+      assert.equal(lines[0].at, "2026-12-20T17:29:00.000Z");
+      assert.equal(lines[0].kind, "worker_start");
+    });
+  });
+
+  describe("writeReport", () => {
+    it("writes the three files into runs/<IST date>-job<id>, redacted", async () => {
+      const result = await writeReport({ db: db.pool, jobId, runsDir, secrets: ["owner/async"] });
+      assert.equal(path.basename(result.dir), `2026-12-20-job${jobId}`);
+      assert.deepEqual((await readdir(result.dir)).sort(), ["events.jsonl", "report.md", "timeline.md"]);
+      const report = await readFile(path.join(result.dir, "report.md"), "utf8");
+      const timeline = await readFile(path.join(result.dir, "timeline.md"), "utf8");
+      const events = await readFile(path.join(result.dir, "events.jsonl"), "utf8");
+      assert.match(report, /Duplicate work after restarts: 1/);
+      assert.equal(timeline.split("\n").filter((line) => line.startsWith("- ")).length, 15);
+      assert.equal(events.trim().split("\n").length, 15);
+      for (const text of [report, timeline, events]) {
+        assert.ok(!text.includes(LEAKED_TOKEN));
+      }
+      assert.ok(!report.includes("Repository: owner/async"), "a secret value is masked wherever it appears");
+      assert.ok(report.includes("[REDACTED]"));
+    });
+
+    it("masks a token that appears in a task error", async () => {
+      const result = await writeReport({ db: db.pool, jobId, runsDir });
+      const report = await readFile(path.join(result.dir, "report.md"), "utf8");
+      assert.ok(report.includes("npm test failed with [REDACTED] in the output"));
+    });
+
+    it("runs again over the same files", async () => {
+      const first = await writeReport({ db: db.pool, jobId, runsDir });
+      const second = await writeReport({ db: db.pool, jobId, runsDir });
+      assert.equal(first.dir, second.dir);
+    });
+
+    it("adds the model's summary below the facts, and gives the model only masked facts", async () => {
+      /** @type {string[]} */
+      const seen = [];
+      const result = await writeReport({
+        db: db.pool,
+        jobId,
+        runsDir,
+        secrets: ["tests_failed"],
+        summarize: async (facts) => {
+          seen.push(facts);
+          return "Quiet night, one task needs you.";
+        }
+      });
+      const report = await readFile(path.join(result.dir, "report.md"), "utf8");
+      assert.match(report, /## Summary[^\n]*\nQuiet night, one task needs you\.\n$/);
+      assert.equal(seen.length, 1);
+      assert.ok(!seen[0].includes("tests_failed"));
+      assert.ok(seen[0].includes("Duplicate work after restarts: 1"));
+    });
+
+    it("still writes a complete report when the model fails or says nothing", async () => {
+      /** @type {string[]} */
+      const logs = [];
+      for (const summarize of [
+        async () => {
+          throw new Error("model is down");
+        },
+        async () => null
+      ]) {
+        const result = await writeReport({ db: db.pool, jobId, runsDir, summarize, log: (message) => logs.push(message) });
+        const report = await readFile(path.join(result.dir, "report.md"), "utf8");
+        assert.match(report, /Duplicate work after restarts: 1/);
+        assert.ok(!report.includes("## Summary"));
+      }
+      assert.ok(logs.includes("report summary skipped"));
+    });
+
+    it("fails for a job that does not exist", async () => {
+      await assert.rejects(writeReport({ db: db.pool, jobId: "999999", runsDir }), /not found/);
+    });
+  });
+}
+
+/** @returns {string|undefined} */
+function findDatabaseUrl() {
+  try {
+    return loadDatabaseUrl();
+  } catch {
+    return undefined;
+  }
+}
+
+const databaseUrl = findDatabaseUrl();
+if (databaseUrl) {
+  describe("control/reporter with a database", () => suite(databaseUrl));
+} else {
+  describe("control/reporter with a database", { skip: "DATABASE_URL is not set: reporter tests need a real PostgreSQL" }, () => {
+    it("needs PostgreSQL", () => {
+      assert.equal(databaseUrl, undefined);
+    });
+  });
+}

@@ -1,0 +1,15 @@
+# One chaos kill: SIGKILL to the whole control group of vigilante-worker, then a line in runs/chaos.log
+# and a 'chaos_kill' event. Started by vigilante-chaos.timer; do not enable this unit itself.
+# It runs as root because `systemctl kill` on a system unit needs it; the worker and control
+# services run as the unprivileged user "vigilante".
+[Unit]
+Description=Vigilante chaos kill of the worker
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/vigilante
+EnvironmentFile=/opt/vigilante/.env
+ExecStart=/usr/bin/node /opt/vigilante/scripts/chaos-kill.js
+StandardOutput=append:/opt/vigilante/runs/systemd-vigilante-chaos.log
+StandardError=inherit

@@ -1,0 +1,5 @@
+headless --prompt runs and JSONL output
+
+Use tirion --prompt "..." for non-interactive turns. --prompt @path accepts UTF-8 files plus PNG/JPEG/GIF/WEBP images and binary documents; --prompt-json accepts a JSON UserInput array for machine callers. --format jsonl emits a versioned JSONL PromptWireEvent stream (leading stream_header, then turn events) on stdout; diagnostics go to stderr. --access selects a built-in access level and --access-profile selects a custom access level; both choose which operations become Ask, Allow, or Deny; --prompt-permission-mode (auto-approve-ask, allow-and-record, or fail-on-ask) separately decides what an Ask does when no interactive UI exists. fail-on-ask therefore does not make policy stricter by itself—it fails the run when the selected preset or configured rules produce an Ask. This CLI stream is separate from tirion app-server / ACP JSON-RPC.
+
+Resources:  External documentation

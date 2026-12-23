@@ -1,0 +1,28 @@
+# One worker. Set WORKER_ID and JOB_ID in /opt/vigilante/.env (a different WORKER_ID on each machine).
+# KillMode=control-group makes a stop or a crash take Tirion, git and the tests down with the worker.
+# TimeoutStopSec is longer than the worker's own 60 s grace period for the step it is in.
+[Unit]
+Description=Vigilante worker (Executor and Verifier)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=vigilante
+Group=vigilante
+WorkingDirectory=/opt/vigilante
+EnvironmentFile=/opt/vigilante/.env
+ExecStart=/usr/bin/npm run worker
+Restart=always
+RestartSec=5
+# A worker that ends cleanly (exit 0) has seen its job stop. Do not start it again every 5 seconds;
+# any crash or SIGKILL still restarts it.
+RestartPreventExitStatus=0
+KillMode=control-group
+TimeoutStopSec=70
+StandardOutput=append:/opt/vigilante/runs/systemd-vigilante-worker.log
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target

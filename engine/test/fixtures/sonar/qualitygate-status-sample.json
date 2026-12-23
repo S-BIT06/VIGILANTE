@@ -1,0 +1,47 @@
+{
+    "projectStatus": {
+        "status": "OK",
+        "conditions": [
+            {
+                "status": "OK",
+                "metricKey": "new_reliability_rating",
+                "comparator": "GT",
+                "periodIndex": 1,
+                "errorThreshold": "1",
+                "actualValue": "1"
+            },
+            {
+                "status": "OK",
+                "metricKey": "new_security_rating",
+                "comparator": "GT",
+                "periodIndex": 1,
+                "errorThreshold": "1",
+                "actualValue": "1"
+            },
+            {
+                "status": "OK",
+                "metricKey": "new_maintainability_rating",
+                "comparator": "GT",
+                "periodIndex": 1,
+                "errorThreshold": "1",
+                "actualValue": "1"
+            },
+            {
+                "status": "OK",
+                "metricKey": "coverage",
+                "comparator": "LT",
+                "errorThreshold": "70",
+                "actualValue": "74.1"
+            }
+        ],
+        "periods": [
+            {
+                "index": 1,
+                "mode": "previous_version",
+                "date": "2026-11-05T15:03:01+0000",
+                "parameter": "v2.3"
+            }
+        ],
+        "ignoredConditions": false
+    }
+}

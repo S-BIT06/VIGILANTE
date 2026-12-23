@@ -9,6 +9,8 @@ export const users = sqliteTable('users', {
   githubUserId: text('github_user_id').unique(),
   githubUsername: text('github_username'),
   githubAvatarUrl: text('github_avatar_url'),
+  googleUserId: text('google_user_id').unique(),
+  googleAvatarUrl: text('google_avatar_url'),
   defaultGithubOwner: text('default_github_owner'),
   developerModeEnabled: integer('developer_mode_enabled', { mode: 'boolean' }).notNull().default(false),
   tourCompletedAt: text('tour_completed_at'),
@@ -114,6 +116,7 @@ export const nightShifts = sqliteTable('night_shifts', {
   completedAt: text('completed_at'),
   stopRequestedAt: text('stop_requested_at'),
   checkpointSeq: integer('checkpoint_seq').notNull().default(0),
+  mainJobId: text('main_job_id'),
   errorSummary: text('error_summary'),
   createdAt: text('created_at').notNull(),
 });

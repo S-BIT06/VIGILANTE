@@ -25,6 +25,7 @@ export const SettingsPage: React.FC<{ onReplayTour: () => void }> = ({ onReplayT
   const [defaultOwner, setDefaultOwner] = useState(user?.defaultGithubOwner || '');
   const [devPassword, setDevPassword] = useState('');
   const [devGithubHandle, setDevGithubHandle] = useState('');
+  const [devEmailConfirm, setDevEmailConfirm] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
 
@@ -80,10 +81,12 @@ export const SettingsPage: React.FC<{ onReplayTour: () => void }> = ({ onReplayT
           enable: !user?.developerModeEnabled,
           password: devPassword || undefined,
           githubUsernameConfirm: devGithubHandle || undefined,
+          emailConfirm: devEmailConfirm || undefined,
         }),
       });
       setDevPassword('');
       setDevGithubHandle('');
+      setDevEmailConfirm('');
       await refreshSession();
       setNotice(
         !user?.developerModeEnabled
@@ -285,6 +288,43 @@ export const SettingsPage: React.FC<{ onReplayTour: () => void }> = ({ onReplayT
                   Connected Accounts &amp; Repository Policy
                 </h2>
               </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="hud-card flex items-center justify-between p-3 text-xs">
+                  <div>
+                    <div className="font-mono-tabular text-[11px] uppercase text-[#8F703B]">
+                      GitHub OAuth
+                    </div>
+                    <div className="mt-0.5 text-[#F5F2EB]">
+                      {user?.githubUsername ? `@${user.githubUsername}` : 'Not linked'}
+                    </div>
+                  </div>
+                  <a
+                    href="/api/auth/github"
+                    className="obsidian-btn px-3 py-1.5 text-[11px] uppercase tracking-wider"
+                  >
+                    {user?.githubUsername ? 'Relink' : 'Connect'}
+                  </a>
+                </div>
+
+                <div className="hud-card flex items-center justify-between p-3 text-xs">
+                  <div>
+                    <div className="font-mono-tabular text-[11px] uppercase text-[#8F703B]">
+                      Google OAuth
+                    </div>
+                    <div className="mt-0.5 text-[#F5F2EB]">
+                      {user?.googleConnected ? user.email || 'Connected' : 'Not linked'}
+                    </div>
+                  </div>
+                  <a
+                    href="/api/auth/google"
+                    className="obsidian-btn px-3 py-1.5 text-[11px] uppercase tracking-wider"
+                  >
+                    {user?.googleConnected ? 'Relink' : 'Connect'}
+                  </a>
+                </div>
+              </div>
+
               <div className="mt-4 flex flex-wrap gap-3">
                 <Link
                   to="/repositories"
@@ -333,13 +373,22 @@ export const SettingsPage: React.FC<{ onReplayTour: () => void }> = ({ onReplayT
                       placeholder="Re-enter password to enable Developer Mode"
                       className="flex-1 border border-[#22201C] bg-[#09090B] px-3.5 py-2 text-xs text-[#F5F2EB]"
                     />
-                  ) : (
+                  ) : user?.githubUsername ? (
                     <input
                       type="text"
                       required
                       value={devGithubHandle}
                       onChange={(e) => setDevGithubHandle(e.target.value)}
-                      placeholder={`Confirm GitHub handle (@${user?.githubUsername || ''})`}
+                      placeholder={`Confirm GitHub handle (@${user.githubUsername})`}
+                      className="flex-1 border border-[#22201C] bg-[#09090B] px-3.5 py-2 text-xs text-[#F5F2EB]"
+                    />
+                  ) : (
+                    <input
+                      type="email"
+                      required
+                      value={devEmailConfirm}
+                      onChange={(e) => setDevEmailConfirm(e.target.value)}
+                      placeholder={`Confirm signed-in email (${user?.email || ''})`}
                       className="flex-1 border border-[#22201C] bg-[#09090B] px-3.5 py-2 text-xs text-[#F5F2EB]"
                     />
                   ))}

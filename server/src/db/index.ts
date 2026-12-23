@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS users (
   github_user_id TEXT UNIQUE,
   github_username TEXT,
   github_avatar_url TEXT,
+  google_user_id TEXT UNIQUE,
+  google_avatar_url TEXT,
   default_github_owner TEXT,
   developer_mode_enabled INTEGER NOT NULL DEFAULT 0,
   tour_completed_at TEXT,
@@ -116,6 +118,7 @@ CREATE TABLE IF NOT EXISTS night_shifts (
   completed_at TEXT,
   stop_requested_at TEXT,
   checkpoint_seq INTEGER NOT NULL DEFAULT 0,
+  main_job_id TEXT,
   error_summary TEXT,
   created_at TEXT NOT NULL
 );
@@ -227,6 +230,28 @@ export function createDatabase(dbPath = config.databasePath): DbContext {
   }
   const sqlite = new Database(dbPath);
   sqlite.exec(INIT_SQL);
+
+  // Backfill new columns on existing local databases safely
+  const userCols = sqlite
+    .prepare(`PRAGMA table_info(users)`)
+    .all() as Array<{ name: string }>;
+  const userColSet = new Set(userCols.map((c) => c.name));
+  if (!userColSet.has('google_user_id')) {
+    sqlite.exec(`ALTER TABLE users ADD COLUMN google_user_id TEXT`);
+  }
+  if (!userColSet.has('google_avatar_url')) {
+    sqlite.exec(`ALTER TABLE users ADD COLUMN google_avatar_url TEXT`);
+  }
+  sqlite.exec(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_user_id ON users(google_user_id)`,
+  );
+
+  const shiftCols = sqlite
+    .prepare(`PRAGMA table_info(night_shifts)`)
+    .all() as Array<{ name: string }>;
+  if (!shiftCols.some((c) => c.name === 'main_job_id')) {
+    sqlite.exec(`ALTER TABLE night_shifts ADD COLUMN main_job_id TEXT`);
+  }
 
   const now = new Date().toISOString();
   const seedWorker = sqlite.prepare(

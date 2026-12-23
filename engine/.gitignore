@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & test outputs
+dist/
+build/
+coverage/
+.next/
+out/
+*.tsbuildinfo
+
+# Local secrets and environment settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.json.key
+*credentials*.json
+
+# Omega harness and runtime state
+.omega/
+.worktrees/
+tmp/
+*.tmp
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
+# Logs and tooling output
+logs/
+npm-debug.log*
+.scannerwork/
+*.log
+!runs/**
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+
+# Tirion build session logs (session IDs are recorded in docs/build-log.md)
+.tirion-build/
+.omega-ref/

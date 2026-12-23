@@ -7,6 +7,7 @@ import { OwlPasswordMeter } from '../components/brand/OwlPasswordMeter';
 import { INTRO_SEEN_KEY, OwlIntroOverlay, shouldPlayIntro } from '../components/brand/OwlIntroOverlay';
 import { DemoVideoPlayer } from '../components/brand/DemoVideoPlayer';
 import { LandingPage } from '../pages/LandingPage';
+import { OAuthButtons } from '../components/auth/OAuthButtons';
 
 describe('Vigilante UI Components & Landing Guarantees', () => {
   beforeEach(() => {
@@ -123,5 +124,25 @@ describe('Vigilante UI Components & Landing Guarantees', () => {
     const speakerBtn = screen.getByRole('button', { name: 'Turn sound on' });
     await user.click(speakerBtn);
     expect(screen.getByRole('button', { name: 'Mute' })).toBeInTheDocument();
+  });
+
+  it('renders both GitHub and Google OAuth options and displays setup hint on unconfigured redirect', () => {
+    render(
+      <MemoryRouter>
+        <OAuthButtons mode="login" initialErrorCode="google_not_configured" />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('link', { name: /Login with GitHub/i })).toHaveAttribute(
+      'href',
+      '/api/auth/github',
+    );
+    expect(screen.getByRole('link', { name: /Login with Google/i })).toHaveAttribute(
+      'href',
+      '/api/auth/google',
+    );
+    expect(screen.getByText(/OAuth Setup Required/i)).toBeInTheDocument();
+    expect(screen.getByText(/GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET/i)).toBeInTheDocument();
+    expect(screen.getByText(/\/api\/auth\/google\/callback/i)).toBeInTheDocument();
   });
 });

@@ -1,0 +1,5 @@
+reading CI and watching a pull request from a shell
+
+tirion ci status prints the current pipeline for this branch, normalized across providers; tirion ci failures prints the failing jobs and steps with a window of log around each failure; tirion ci log <job> prints one job's log reduced to its failure context and its tail; and tirion ci rerun asks the provider to rerun failed work. The provider may include other dependency-graph jobs, and the command refuses to run without --authorize-mutation. Each takes --branch to ask about a branch other than the current one, and --json to emit one machine-readable document. tirion pr watch follows a pull request instead: it resolves the PR from the branch by default (--pr auto), polls every 45 seconds (--poll-seconds, floored at ten), retries a failing head up to three times (--max-retries), and either reports once (--once) or keeps watching (--watch).
+
+Resources:  External documentation

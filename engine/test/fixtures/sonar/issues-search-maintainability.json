@@ -1,0 +1,217 @@
+{
+    "total": 278,
+    "p": 1,
+    "ps": 4,
+    "paging": {
+        "pageIndex": 1,
+        "pageSize": 4,
+        "total": 278
+    },
+    "effortTotal": 1382,
+    "debtTotal": 1382,
+    "issues": [
+        {
+            "key": "AZm6rImLg-C5Z_YC3utG",
+            "rule": "javascript:S7772",
+            "severity": "MINOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/setupTests.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 12,
+            "hash": "d6bc18cc25a8cff5a1989431c2642120",
+            "textRange": {
+                "startLine": 12,
+                "endLine": 12,
+                "startOffset": 23,
+                "endOffset": 31
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Prefer `node:crypto` over `crypto`.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "convention",
+                "import",
+                "nodejs"
+            ],
+            "creationDate": "2025-02-20T18:53:45+0000",
+            "updateDate": "2025-10-06T17:57:22+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "CONVENTIONAL",
+            "cleanCodeAttributeCategory": "CONSISTENT",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "MEDIUM"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AZm6rIh1g-C5Z_YC3ur0",
+            "rule": "javascript:S7765",
+            "severity": "MINOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/utils/detectBrowser/detectBrowser.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 8,
+            "hash": "b60c5754b2dc9ba64de9b2cfda1d556d",
+            "textRange": {
+                "startLine": 8,
+                "endLine": 8,
+                "startOffset": 35,
+                "endOffset": 42
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Use `.includes()`, rather than `.indexOf()`, when checking for existence.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "es6",
+                "readability"
+            ],
+            "creationDate": "2024-02-07T21:54:39+0000",
+            "updateDate": "2025-10-06T17:57:22+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "CLEAR",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "LOW"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AZm6rIh1g-C5Z_YC3ur1",
+            "rule": "javascript:S7765",
+            "severity": "MINOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/utils/detectBrowser/detectBrowser.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 10,
+            "hash": "b9b3d38d8b97e79083fb7f32b428c562",
+            "textRange": {
+                "startLine": 10,
+                "endLine": 10,
+                "startOffset": 35,
+                "endOffset": 42
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Use `.includes()`, rather than `.indexOf()`, when checking for existence.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "es6",
+                "readability"
+            ],
+            "creationDate": "2024-02-07T21:54:39+0000",
+            "updateDate": "2025-10-06T17:57:22+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "CLEAR",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "LOW"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        },
+        {
+            "key": "AZm6rIh1g-C5Z_YC3ur2",
+            "rule": "javascript:S7765",
+            "severity": "MINOR",
+            "component": "US-EPA-CAMD_easey-campd-ui:src/utils/detectBrowser/detectBrowser.js",
+            "project": "US-EPA-CAMD_easey-campd-ui",
+            "line": 12,
+            "hash": "83a2b1d5ae4b272cb74d780fab3c0300",
+            "textRange": {
+                "startLine": 12,
+                "endLine": 12,
+                "startOffset": 35,
+                "endOffset": 42
+            },
+            "flows": [],
+            "status": "OPEN",
+            "message": "Use `.includes()`, rather than `.indexOf()`, when checking for existence.",
+            "effort": "5min",
+            "debt": "5min",
+            "tags": [
+                "es6",
+                "readability"
+            ],
+            "creationDate": "2024-02-07T21:54:39+0000",
+            "updateDate": "2025-10-06T17:57:22+0000",
+            "type": "CODE_SMELL",
+            "organization": "us-epa-camd",
+            "codeVariants": [],
+            "cleanCodeAttribute": "CLEAR",
+            "cleanCodeAttributeCategory": "INTENTIONAL",
+            "impacts": [
+                {
+                    "softwareQuality": "MAINTAINABILITY",
+                    "severity": "LOW"
+                }
+            ],
+            "issueStatus": "OPEN",
+            "projectName": "\"EPA CAMD EASEY CAMPD UI\"",
+            "internalTags": [],
+            "producer": "SCANNER"
+        }
+    ],
+    "components": [
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/utils/detectBrowser/detectBrowser.js",
+            "uuid": "AY2FkbNG3b4tVhEawnGT",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "detectBrowser.js",
+            "longName": "src/utils/detectBrowser/detectBrowser.js",
+            "path": "src/utils/detectBrowser/detectBrowser.js"
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui",
+            "uuid": "AXhbm9ZMrpT79YhHAQOY",
+            "enabled": true,
+            "qualifier": "TRK",
+            "name": "\"EPA CAMD EASEY CAMPD UI\"",
+            "longName": "\"EPA CAMD EASEY CAMPD UI\""
+        },
+        {
+            "organization": "us-epa-camd",
+            "key": "US-EPA-CAMD_easey-campd-ui:src/setupTests.js",
+            "uuid": "AXhboGz3MtwvSXpgkyIW",
+            "enabled": true,
+            "qualifier": "FIL",
+            "name": "setupTests.js",
+            "longName": "src/setupTests.js",
+            "path": "src/setupTests.js"
+        }
+    ],
+    "organizations": [
+        {
+            "key": "us-epa-camd",
+            "name": "EPA CAMD IPT"
+        }
+    ],
+    "facets": []
+}

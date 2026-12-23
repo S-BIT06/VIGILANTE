@@ -19,6 +19,7 @@ export function registerDeveloperModeRoutes(app: FastifyInstance, db: VigilanteD
     const body = request.body as {
       password?: string;
       githubUsernameConfirm?: string;
+      emailConfirm?: string;
       enable?: boolean;
     };
     const user = request.auth!.user;
@@ -46,6 +47,15 @@ export function registerDeveloperModeRoutes(app: FastifyInstance, db: VigilanteD
       ) {
         return reply.status(401).send({
           error: `Confirm your GitHub handle (@${user.githubUsername}) to unlock Developer mode.`,
+        });
+      }
+    } else if (user.email) {
+      if (
+        !body.emailConfirm ||
+        body.emailConfirm.trim().toLowerCase() !== user.email.toLowerCase()
+      ) {
+        return reply.status(401).send({
+          error: `Confirm your signed-in email (${user.email}) to unlock Developer mode.`,
         });
       }
     } else {

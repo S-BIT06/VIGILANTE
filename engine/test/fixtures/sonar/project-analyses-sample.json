@@ -1,0 +1,39 @@
+{
+    "paging": {
+        "pageIndex": 1,
+        "pageSize": 3,
+        "total": 37
+    },
+    "analyses": [
+        {
+            "key": "a07f1e04-a0e4-438d-aed9-d809f345bf0b",
+            "date": "2026-12-18T18:02:56+0000",
+            "events": [
+                {
+                    "key": "AaKKUyuWZGT9Ryzi_cst",
+                    "category": "VERSION",
+                    "name": "v2.4"
+                }
+            ],
+            "projectVersion": "v2.4",
+            "manualNewCodePeriodBaseline": false,
+            "revision": "70e51840abbb50289f1bf964975d55be5d64afd2"
+        },
+        {
+            "key": "c07f96e5-e412-424e-8272-511db54a7db7",
+            "date": "2026-12-18T13:20:35+0000",
+            "events": [],
+            "projectVersion": "v2.4",
+            "manualNewCodePeriodBaseline": false,
+            "revision": "991d9bdecfeb192b6a5099c43524d1619d809a18"
+        },
+        {
+            "key": "222fb3f0-9a14-4202-853b-dff3b2ad74d0",
+            "date": "2026-12-17T12:54:05+0000",
+            "events": [],
+            "projectVersion": "v2.4",
+            "manualNewCodePeriodBaseline": false,
+            "revision": "c4d5d7c333af45c4a64cb6ab8819def520076946"
+        }
+    ]
+}

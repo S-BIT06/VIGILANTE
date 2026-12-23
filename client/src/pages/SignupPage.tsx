@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, EyeOff, Github } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { OwlPasswordMeter } from '../components/brand/OwlPasswordMeter';
+import { OAuthButtons } from '../components/auth/OAuthButtons';
 import { apiRequest } from '../lib/api';
 import { evaluatePasswordStrength } from '../lib/passwordStrength';
 
@@ -47,17 +48,11 @@ export const SignupPage: React.FC = () => {
         <h1 className="font-display mt-1 text-2xl tracking-[0.14em] text-[#F5F2EB]">
           Create Account
         </h1>
-        <p className="mt-1.5 text-xs text-[#9A968E]">
-          Continue with GitHub to auto-default your repository, or register with a Gmail address.
+        <p className="mb-4 mt-1.5 text-xs text-[#9A968E]">
+          Continue with GitHub or Google OAuth, or register directly with a Gmail address.
         </p>
 
-        <a
-          href="/api/auth/github"
-          className="chamfer-sm obsidian-btn mt-4 flex w-full items-center justify-center gap-2.5 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em]"
-        >
-          <Github className="h-4 w-4 text-[#FFD07B]" />
-          Continue with GitHub
-        </a>
+        <OAuthButtons mode="signup" onConfigNotice={(msg) => setError(msg)} />
 
         <div className="my-4 flex items-center gap-3">
           <div className="h-px flex-1 bg-[#22201C]" />

@@ -9,6 +9,7 @@ import { makeRequireAuth } from '../security/authMiddleware.js';
 import { fetchGitHubRepoCheck } from '../services/github.js';
 import { fetchSonarSafeIssues, verifySonarQubeToken } from '../services/sonarqube.js';
 import { testToolCallingConnection, type LlmProvider } from '../services/llm.js';
+import { getMainEngineStatus } from '../services/mainEngineBridge.js';
 
 export function registerPreScanRoutes(app: FastifyInstance, db: VigilanteDb) {
   const requireAuth = makeRequireAuth(db);
@@ -233,11 +234,12 @@ export function registerPreScanRoutes(app: FastifyInstance, db: VigilanteDb) {
     // 7. Workers online
     const workerRows = await db.select().from(workers);
     const onlineCount = workerRows.filter((w) => w.status !== 'offline').length;
+    const mainEngine = await getMainEngineStatus();
     checks.push({
       key: 'workers_online',
       label: 'Workers online',
-      status: onlineCount >= 2 ? 'pass' : 'fail',
-      detail: `${onlineCount}/${workerRows.length} Omega & Tirion worker slots online.`,
+      status: onlineCount >= 2 || mainEngine.postgresConnected ? 'pass' : 'fail',
+      detail: `${onlineCount}/${workerRows.length} Omega & Tirion worker slots online · ${mainEngine.postgresConnected ? `Main PostgreSQL connected (${mainEngine.workers.length} PG worker(s))` : 'Local SQLite Omega standby'}.`,
       fixGuidance:
         onlineCount >= 2 ? 'All workers ready.' : 'Restart the Vigilante server worker process.',
     });

@@ -1,0 +1,14 @@
+# One chaos kill per night at a random time inside the 11 PM to 7 AM IST window: the timer fires
+# at 23:00 IST plus a random delay of up to 7 hours. NOT enabled by default (see README.md).
+[Unit]
+Description=Vigilante chaos kill at a random time in the night window
+
+[Timer]
+OnCalendar=*-*-* 23:00:00 Asia/Kolkata
+RandomizedDelaySec=7h
+AccuracySec=1s
+Persistent=false
+Unit=vigilante-chaos.service
+
+[Install]
+WantedBy=timers.target

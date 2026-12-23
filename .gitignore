@@ -1,4 +1,7 @@
 node_modules/
+engine/node_modules/
+engine/coverage/
+engine/.omega/
 dist/
 server/data/
 server/workspaces/

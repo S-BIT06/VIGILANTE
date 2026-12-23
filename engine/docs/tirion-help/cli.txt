@@ -1,0 +1,418 @@
+Cost-aware coding agent TUI.
+
+Run bare to open an interactive session in the current directory, or pass a quoted sentence to open
+it with that sentence as the first message. Pass --prompt to run headlessly and print the answer, or
+use a subcommand to inspect configuration, sessions, providers, and MCP servers.
+
+Usage: tirion [OPTIONS] [PROMPT] [COMMAND]
+
+Start:
+  help            Read a guide on one topic, offline
+  acp             Connect an editor to the agent over Agent Client Protocol
+                  (ACP)
+
+Work:
+  command-center  Live and recent sessions across workspaces, and what needs you
+  sessions        Past conversations: find one, resume it, export it, remove it
+  automations     Your automations: the routine work you hand Tirion
+  workspaces      The workspaces tirion has worked in on this machine
+  project         Projects and their worktrees across repositories
+  repo            What tirion has worked out about this repository
+  worktree        Create, list, or remove managed git worktrees
+  pr              Work with pull requests
+  ci              One normalized CI interface, whichever provider runs it
+  storage         Where tirion keeps its files, and how to clean or move them
+
+Configure:
+  config          Read and change tirion's settings
+  auth            Sign in to a provider, or store its API key
+  mcp             The MCP servers tirion can borrow tools from
+  providers       The providers and models tirion knows about
+  permissions     Ask whether tirion may do something, and which rule decided
+  skills          The skills tirion can load, and which of them are on
+  plugins         Install and manage bundles of skills, MCP servers, and hooks
+  prompts         The slash macros you write yourself, one .md file each
+  hooks           Scripts tirion runs around a turn, and which you have trusted
+  browser         Review and set up third-party providers for personal browsers
+  vortex          Set up Vortex for headless runs, or check it
+  integrations    Set up editor and terminal integrations
+
+Reports:
+  doctor          Check this machine: settings, providers, storage, sandbox
+  report          Create a local diagnostic archive to report a problem
+  savings         Token and cost savings across your past sessions, in all
+                  workspaces or one
+  perf            Repeated tool calls across this workspace's past sessions
+  secrets         Scan local files for secrets
+
+Maintain:
+  update          Check for, install, or skip tirion updates
+  completions     Generate a shell completion script, or install one
+  feedback        Send a short, redacted note to the people who build tirion
+  service         Start, inspect, stop, or restart the background service
+
+Arguments:
+  [PROMPT]
+          Open the interactive session and send PROMPT as its first message, exactly as if it had
+          been typed into the composer. Setup and a resume picker run first. The prompt goes to the
+          session they open.
+          
+          Quote the prompt so it arrives as one argument. A single word is read as a subcommand. Put
+          `--` before a prompt that begins with a hyphen or follows --resume without an ID.
+          
+          For a run without the terminal UI, use --prompt.
+
+Options:
+  -V, --version
+          Print the tirion version and exit
+
+  -C, --cd <DIR>
+          Run as if launched from `DIR`.
+          
+          Workspace discovery, settings, workspace storage, `--continue`, and relative `--prompt
+          @path` inputs all use this directory.
+
+      --build-provider-profile <PROVIDER>
+          Saved Provider profile for the Build role; overrides settings and
+          TIRION_BUILD_PROVIDER_PROFILE
+
+      --build-base-model <MODEL>
+          Base model for Build; overrides TIRION_BUILD_BASE_MODEL
+
+      --config-set <PROFILE>
+          Config set name; merges `[config_sets.<name>]` on top of settings
+
+      --max-output-tokens <MAX_OUTPUT_TOKENS>
+          Max output tokens; overrides TIRION_MAX_OUTPUT_TOKENS
+
+      --reasoning-effort <EFFORT>
+          How hard the model should think before answering. Overrides TIRION_REASONING_EFFORT and
+          the model profile's effort (`[model_profiles.<name>].reasoning_effort`).
+          
+          Accepts off, none, minimal, low, medium, high, xhigh, max, or a model-specific slug.
+          `none` is an alias for `off`. `ultra` requests the deepest level the selected route
+          supports.
+
+      --mode <MODE>
+          Start session mode: ask, plan, build, orchestrate, or freehand
+
+      --session-storage-dir <PATH>
+          Directory for session traces. Overrides [session].storage_dir and
+          TIRION_SESSION_STORAGE_DIR.
+          
+          Sessions written here are NOT visible to `tirion sessions list/show/export`, which read
+          the default per-workspace store, unless the same directory is configured for those
+          commands too.
+
+      --mcp-config <JSON|@FILE>
+          MCP servers for this launch, as inline JSON or `@path` to a JSON file. Injects a `{name:
+          server-config}` map into the interactive session or the `--prompt` run without changing
+          settings files.
+          
+          Each server takes the keys of a `[mcp.servers.<name>]` settings table, including
+          `transport`, `command`, `args`, `url`, `env`, and `http_headers`. Spell `transport` as
+          `stdio`, `sse`, or `http`. A key the table does not have is refused by name.
+          
+          The inspection commands `mcp list --json` and `mcp show --json` withhold secrets. This
+          flag cannot read their output back as a server map.
+
+      --hooks-config <JSON|@FILE>
+          Hooks for this launch, as a `hooks.json` document inline or in a file. A value opening
+          with `{` is the document. Any other value is a path, read once at launch (`@path` reads
+          the same file).
+          
+          These hooks are added to the configured ones for as long as the process runs. Nothing is
+          written to disk (no settings file, hooks file or trust record). The hooks run without a
+          `/hooks trust` step. As with any hooks file, `[hooks] enabled = false` or offline mode
+          stops them.
+          
+          Accepted by the interactive session, `sessions resume`, `sessions fork`, `--prompt`,
+          `acp`, and `doctor`.
+
+      --access <ACCESS>
+          Access for this run: manual, workspace, auto, or full; Full requires
+          permissions.full_access_available. Mode and configured permission rules remain independent
+          
+          [possible values: manual, workspace, auto, full]
+
+      --access-profile <NAME>
+          Use a named access_profiles entry for this run without changing Mode
+
+      --shell-sandbox <MODE>
+          OS shell-sandbox posture for the launch's sessions. Independent of `--access`.
+          
+          - `best-effort` (default) can run unsandboxed when the OS backend is unavailable.
+          
+          - `required` refuses commands it cannot sandbox.
+          
+          - `off` disables the OS sandbox.
+          
+          - `external` relies on confinement supplied by the caller, so an interactive launch keeps
+          its sessions in its own process, as `--in-process` does.
+          
+          An interactive session keeps its starting level unless it is `external`. A later resume
+          uses that level unless the new launch names its own. A `--prompt` session does not keep
+          its starting level.
+          
+          [possible values: required, best-effort, off, external]
+
+      --allow-tool <PATTERN>
+          Allow only matching tools in this launch's sessions (repeatable; * wildcards; deny wins)
+
+      --deny-tool <PATTERN>
+          Deny matching tools in this launch's sessions (repeatable; * wildcards; deny wins)
+
+      --max-model-requests <N>
+          Limit each turn to N model requests (default: no limit)
+
+      --no-subagents
+          Disable subagent spawn tools in this launch's sessions
+
+      --no-memory-auto-save
+          Disable automatic memory saving in this launch's sessions
+
+      --no-default
+          Ignore saved provider/model defaults and run startup selection again
+
+      --resume [<ID>]
+          Resume the session named by ID without opening the browser. Use any of these forms for ID.
+          
+          - A full session ID, or a unique prefix consisting of `sess_` followed by at least four
+          hex digits.
+          
+          - A caller-assigned ID.
+          
+          - The session's title in any letter case.
+          
+          An ID that names no saved session, or several, opens the Session browser instead, saying
+          so. Without an ID, open the Session browser, ordered by last activity. Use `--resume --
+          "PROMPT"` to browse before sending a first message.
+          
+          Sessions from every subfolder of this workspace are included (Tab widens to all
+          workspaces). A workspace is the enclosing Git checkout/worktree, otherwise the nearest
+          tirion-settings.toml directory, otherwise the launch directory.
+
+      --no-resume-picker
+          Skip the Session browser when --resume is passed without an ID, and fail when its ID names
+          no session
+
+      --continue
+          Resume the most recently used resumable Session in the current workspace, including its
+          subfolders. Restore the Session's recorded working directory. Start fresh only when the
+          workspace has no resumable Session. Use --resume to browse destinations first.
+
+      --chat
+          Start a chat without a workspace.
+          
+          A chat is a session outside any workspace. It has a folder of its own that the background
+          service creates under `chats.root`, named from the first prompt. The chat reads your User
+          settings and uses nothing in that folder as workspace configuration.
+          
+          A chat runs only in the background service, which the launch starts when none is running.
+          If your settings or the environment keep sessions in this terminal, the launch says so and
+          starts nothing. A chat starts a new session, so it takes no session to resume, no folder
+          to run in, no headless prompt, and no `--in-process`.
+
+      --session-id <ID>
+          Start a new session under an id the caller chooses. A host that assigns each agent's
+          session id at launch passes it here, then resumes the session with `--resume ID`.
+          
+          The id is a UUID or a slug of ASCII letters, digits, `.`, `_`, and `-`. It can be at most
+          128 characters long, must start with a letter or digit, and is compared without regard to
+          case. Every session's own id starts with `sess_`, so the caller's id cannot use that
+          prefix.
+          
+          The id must not already name a session in this workspace, unless `--resume-existing` asks
+          to reopen that session.
+
+      --resume-existing
+          Reopen the session `--session-id` already names in this workspace. If the id names no
+          session here, start a new session under it. A host can use the same command to start a
+          conversation with its chosen id and return to it later.
+          
+          Without `--resume-existing`, `--session-id` refuses an id that already names a session
+          holding a conversation. An id held by another running launch is refused either way.
+
+      --force-cross-workspace
+          Skip the confirmation tirion asks before resuming a session whose workspace differs from
+          the current workspace. The confirmation exists because such a session carries the other
+          workspace's context; pass this only when that is what you want.
+
+      --in-process
+          Keep this launch's session in its own process instead of the background service.
+          
+          No other terminal or the desktop app can join the session, and it ends when this terminal
+          quits.
+          
+          Set `in_process = true` under `[service]` to keep every launch in its own process if your
+          environment must not leave a background process behind.
+
+      --folder-gone <WHERE>
+          Where `--resume` or `--continue` opens a session whose folder is gone, as a removed
+          worktree's is.
+          
+          `here` opens it in the folder this launch starts in, as its conversation forked there;
+          `recreate` brings its checkout back, a worktree on its own branch or a plain folder made
+          again empty, and opens it there. Without it the terminal UI asks, and a launch with a
+          prompt stops before it runs.
+
+          Possible values:
+          - here:     In the folder the launch starts in, as its conversation forked there
+          - recreate: In its own folder, brought back
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Headless (--prompt) options:
+  -p, --prompt <PROMPT>
+          Run one prompt without opening the TUI and print the answer. Repeat --prompt to queue
+          prompts and run them in order.
+          
+          - The value after --prompt is always the prompt, even when it begins with a hyphen, such
+          as `--prompt "- add tests"`.
+          
+          - Use `--prompt "@path with spaces"` to expand a UTF-8 file, image, or document. Use `@@`
+          for literal text beginning with `@`.
+          
+          - Use `--prompt -` to read UTF-8 or BOM-marked UTF-16 stdin. Without `--prompt -`, piped
+          stdin is read automatically and prepended to the first prompt.
+          
+          Invalid text encoding is rejected before the turn starts.
+
+      --prompt-json <JSON>
+          Multimodal prompt for machine callers: a JSON array of runtime UserInput objects (text,
+          image, or document, each with a bytes, data_url, or path source). Queued after any
+          --prompt values.
+
+      --format <FORMAT>
+          Output shape for a non-interactive --prompt run. Run `tirion help headless` for a usage
+          overview.
+
+          Possible values:
+          - text:        The answer: streamed onto a terminal, written once when redirected
+          - jsonl:       Versioned PromptWireEvent JSONL, opening with a stream_header at
+            schema_version 1
+          - result-json: One aggregate JSON object after the run completes (CI-friendly)
+          
+          [default: text]
+
+  -q, --quiet
+          Print only warnings and errors on stderr during a `--prompt` run. The answer, or the
+          stream `--format` names, still goes to stdout, so a caller that reads stdout gets the same
+          bytes either way.
+          
+          A log still opens with the session id, the handle a wrapper resumes the run with. Cannot
+          be combined with `--verbose`.
+
+      --verbose
+          Print more of a `--prompt` run on stderr.
+          
+          Adds the route header, every tool result, the pricing disclosure, and the full cost
+          breakdown to what the run prints on stderr. Nothing on stdout changes. Cannot be combined
+          with `--quiet`.
+
+      --prompt-permission-mode <MODE>
+          What happens when a request needs approval during --prompt.
+          
+          - Defaults to allow-and-record. The run allows each such request once and prints it as a
+          `permission:` line. It still refuses network requests without --allow-network and always
+          refuses requests only a person may approve.
+          
+          - Use fail-on-ask in CI jobs that must never approve anything unattended.
+          
+          Configured deny rules remain denied.
+
+          Possible values:
+          - auto-approve-ask: Allow each permission request once so non-interactive prompts do not
+            hang
+          - allow-and-record: Allow ordinary approval requests once and record each decision.
+            Network requests follow `--allow-network` or `[permissions] unattended_network_consent`;
+            without either they are denied. Choices whose exact Allow Once effect does not permit an
+            unattended responder remain denied
+          - fail-on-ask:      Deny approval requests and exit non-zero. Background requests
+            discovered only after success are denied without changing the completed exit code
+
+      --allow-network[=<DOMAINS>]
+          Consent up front to network asks during --prompt: bare for every host, or =host1,host2
+
+      --output-schema <JSON|@FILE>
+          JSON Schema the answer must satisfy, as inline JSON or @file. Unsupported keywords and
+          routes fail before the turn starts. Run `tirion help headless` for the accepted keywords
+          and where the result lands.
+
+  -o, --output-last-message <FILE>
+          Write the final assistant message of a `--prompt` run to `FILE`.
+          
+          Written after the run finishes. A failed write warns on stderr without changing the exit
+          code. An empty file means no final answer was produced.
+
+      --output-schema-retries <N>
+          Repair steps allowed when a `--output-schema` reply fails validation.
+          
+          Defaults to one repair step. Set `0` to fail on the first invalid reply. Requires
+          `--output-schema`.
+
+      --timeout <SECONDS>
+          Wall-clock bound for the whole `--prompt` run. Includes background work still running
+          after the answer.
+          
+          At half and three quarters of the time limit, the model is told how much time has passed
+          and how much is left. Near the end, each model request includes the time left and asks the
+          model to wrap up. The model keeps its tools.
+          
+          On expiry, cancels the run, emits its terminal result record, and exits `143`.
+
+      --result-file <FILE>
+          Write the full `result-json` aggregate to `FILE` whatever `--format` is.
+          
+          Use with `--format jsonl` to capture both the live JSONL stream and the final summary,
+          including exit classification, turn ids, and model requests.
+
+      --ephemeral
+          Leave no durable session log on disk for this run.
+          
+          Writes the session to a temporary directory and removes it when the run ends. The run
+          cannot be resumed with `--continue` or `--resume`.
+
+      --instructions-file <FILE>
+          Replace the built-in base instructions with the text of FILE during --prompt.
+          
+          The text replaces the product's base instructions and Build mode's contract, overriding
+          `[agent] instructions_file`. The runtime sends it as written, ahead of the rules it adds.
+          The tool definitions, the tool catalog, and the repository, environment, and session
+          blocks still follow it.
+          
+          The run reads FILE once at startup as UTF-8 text. A relative path is read from the
+          directory the run starts in. An empty value sends the built-in base instructions.
+
+      --extra-instructions <TEXT>
+          Add TEXT after the base instructions during --prompt.
+          
+          TEXT follows the base instructions, built-in or replaced with `--instructions-file`, after
+          a blank line, in place of `[agent] extra_instructions`. An empty value adds none.
+
+Examples:
+  tirion                                 start an interactive session here
+  tirion "fix the flaky parser test"     start a session with this first message
+  tirion --prompt "explain src/main.rs"  run one prompt and print the answer
+  tirion --continue                      resume the last session here
+  tirion doctor                          check this machine's setup
+  tirion sessions list                   list recorded sessions
+
+Exit codes:
+  0   success
+  1   the operation failed
+  2   usage error (bad flags or arguments, or a group with no default action)
+  3   not found — the session, workspace, skill, provider, server, hook, or config
+      key you named does not exist; nothing was attempted
+  75  connection lost — the provider was unreachable after retrying; the same
+      command is safe to run again
+  130 interrupted — a --prompt run received SIGINT (Ctrl+C)
+  143 terminated — a --prompt run received SIGTERM, its --timeout expired, or an
+      update stopped it
+
+  tirion doctor additionally exits 1 when any check fails, and 0 when every
+  check passes or only warns.
+
+Guides live in `tirion help <topic>`; one command's flags live in
+`tirion <command> -h`.

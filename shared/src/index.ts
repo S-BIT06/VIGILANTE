@@ -47,7 +47,7 @@ export const DEFAULT_SAFE_SONAR_RULES = [
 export const DEFAULT_MODEL_CATALOG = [
   { id: 'gpt-4o-mini', provider: 'openai', label: 'Omega Standard (GPT-4o Mini)', isDefault: true },
   { id: 'claude-3-5-sonnet-latest', provider: 'anthropic', label: 'Claude 3.5 Sonnet', isDefault: false },
-  { id: 'gemini-2.5-flash', provider: 'gemini', label: 'Gemini 2.5 Flash', isDefault: false },
+  { id: 'gemini-3.5-flash-lite', provider: 'gemini', label: 'Gemini 3.5 Flash Lite', isDefault: false },
 ] as const;
 
 export const gmailSchema = z
@@ -117,6 +117,8 @@ export interface PublicUser {
   displayName: string;
   githubUsername: string | null;
   githubAvatarUrl: string | null;
+  googleConnected?: boolean;
+  googleAvatarUrl?: string | null;
   defaultGithubOwner: string | null;
   hasPassword: boolean;
   developerModeEnabled: boolean;
