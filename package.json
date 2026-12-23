@@ -4,12 +4,10 @@
   "description": "Omega agent team for the Night Shift Hackathon: hand off dev tasks overnight.",
   "private": true,
   "type": "module",
-  "main": "src/index.js",
   "engines": {
     "node": ">=22.18.0"
   },
   "scripts": {
-    "greeter": "node --env-file-if-exists=.env src/index.js",
     "submit": "node --env-file-if-exists=.env src/control/prescan.js",
     "start": "node --env-file-if-exists=.env src/control/jobCli.js start",
     "stop": "node --env-file-if-exists=.env src/control/jobCli.js stop",

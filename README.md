@@ -203,7 +203,7 @@ Every timestamp, commit SHA and PR number above can be checked on GitHub and Son
 
 ```bash
 npm install
-npm test            # backend: node:test, 691 tests (needs PostgreSQL for the DB tests)
+npm test            # backend: node:test, 688 tests (needs PostgreSQL for the DB tests)
 npm run coverage    # writes coverage/lcov.info
 ```
 

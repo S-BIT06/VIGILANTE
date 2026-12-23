@@ -1,0 +1,16 @@
+# Docs
+
+| File | What it is |
+|---|---|
+| [QUICKSTART.md](QUICKSTART.md) | Run Vigilante on your own machine: one command, then everything in the dashboard |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The full design: the Omega crew, the task table, claims, fencing, failure handling, the verifier |
+| [build-log.md](build-log.md) | How the project was built, session by session (written by the team) |
+| [tirion-build-prompts.md](tirion-build-prompts.md) and [prompts/](prompts/) | The prompts given to Tirion, Sonar's coding CLI, which wrote most of the backend |
+| [tirion-help/](tirion-help/) | Tirion's own help text, which the worker's Tirion integration is built against |
+| `evidence/` | Logs and the morning report of the unattended run (added after the run) |
+
+Related folders outside `docs/`:
+
+- [`deploy/target-ci/`](../deploy/target-ci/): the SonarQube workflow to copy into the fork you want fixed, with its one-time setup.
+- [`deploy/systemd/`](../deploy/systemd/): systemd units, for running without Docker.
+- [`config/`](../config/): the rule allowlist and Tirion's sandbox settings for the workers.
